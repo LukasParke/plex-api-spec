@@ -60190,13 +60190,13 @@ components:
           type: integer
         useOriginalTitle:
           description: Whether to display the original title. Plex may return a boolean or the string '0' (false) or '1' (true).
+          example: false
           oneOf:
             - type: boolean
             - type: string
               enum:
                 - '0'
                 - '1'
-          example: false
         userRating:
           description: When the user has rated an item, this contains the user rating
           type: number
