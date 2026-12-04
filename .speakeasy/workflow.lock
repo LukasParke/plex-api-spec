@@ -9,8 +9,8 @@ sources:
             - main
     plexapi:
         sourceNamespace: plexapi
-        sourceRevisionDigest: sha256:2186ceb67ed68f86e4a30febeb1cc6785a7bd526767d6c6567a0c338e8daa219
-        sourceBlobDigest: sha256:87f7c56d7eee33645168bfc3579f7090a141968a444568d1df7e54c18073df16
+        sourceRevisionDigest: sha256:2fec5f0eedc0381398aadfd9bb18461934414768d5a3e9865497591fb5435c13
+        sourceBlobDigest: sha256:654784b6bc0e409bbe0577a3b67fa0ac8ae8754d68c20cf56fd7318919b86803
         tags:
             - latest
             - 1.1.1
