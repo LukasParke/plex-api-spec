@@ -60189,9 +60189,14 @@ components:
           description: In units of seconds since the epoch, returns the time at which the item was last changed (e.g. had its metadata updated).
           type: integer
         useOriginalTitle:
-          description: Whether to display the original title.
-          type: boolean
+          description: Whether to display the original title. Plex may return a boolean or the string '0' (false) or '1' (true).
           example: false
+          oneOf:
+            - type: boolean
+            - type: string
+              enum:
+                - '0'
+                - '1'
         userRating:
           description: When the user has rated an item, this contains the user rating
           type: number
