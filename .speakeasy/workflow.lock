@@ -1,4 +1,4 @@
-speakeasyVersion: 1.814.7
+speakeasyVersion: 1.814.8
 sources:
     Plex-API:
         sourceNamespace: plex-api
