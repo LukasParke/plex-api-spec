@@ -10,9 +10,10 @@ You need Node 24, and Docker or Podman.
 npm ci
 npm run validate   # formatting and lint, a few seconds
 npm test           # the spec against a real server, about a minute
+npm run sdk        # generate and build all twelve SDKs
 ```
 
-`npm test` also needs [`suspect`](https://github.com/LukasParke/suspect). If it isn't installed, the test prints the command that installs the version CI uses.
+The last two also need [`suspect`](https://github.com/LukasParke/suspect). If it isn't installed, they print the command that installs the version CI uses.
 
 You don't need a Plex account or a token. The test starts its own server in a container, fills it with the small clips in `test/media`, and removes it afterwards.
 
@@ -44,12 +45,29 @@ GET operations are covered automatically once they are in the spec. If one needs
 
 The script changes and deletes data, so it refuses to run against a server that somebody has claimed.
 
+## What `npm run sdk` does
+
+1. It applies `overlays/suspect.overlay.yaml` to the spec and generates every SDK listed in `sdk/targets.yaml` into `out/sdks`.
+2. It builds each SDK in a container and runs the examples that come with it. You don't need any of the toolchains.
+
+To work on one language, name it. Every SDK is generated, but only that one is built:
+
+```bash
+npm run sdk -- python
+npm run sdk -- --build-only python   # build again without generating
+```
+
+If a build fails, the end of its log is printed. The whole log is in `out/logs`.
+
+An SDK should show what the API really does, so fix a wrong type in `plex-api-spec.yaml`. The overlay is only for what OpenAPI 3.1 or Speakeasy can't express.
+
 ## What CI runs
 
 | Workflow | When | What |
 | --- | --- | --- |
 | `validate.yml` | Every pull request | Formatting, OpenAPI lint (Redocly, Speakeasy, Vacuum) and Arazzo lint |
 | `contract-test.yml` | Pull requests that change the spec or the tests | `npm test` |
+| `sdk-build.yml` | Pull requests that change the spec, the overlay or `sdk/` | `npm run sdk`, one job per language. Nothing is published |
 | `server-drift.yml` | Every night | `npm test` against the newest Plex Media Server. Opens one `spec-drift` issue when Plex changes something, and closes it when the spec matches again |
 | `sdk_generation.yaml` | When the spec changes on `main` | Bundles the spec for Speakeasy |
 
@@ -65,4 +83,4 @@ None of the checks needs a secret, so they run the same on forks.
 ## Rules
 
 - **Don't lower the bar.** Vacuum's `--min-score` and the lint rules may only get stricter.
-- **Pin everything.** Actions by commit, tools by version, and the server image by digest. Dependabot updates the actions and npm packages. The server version is in `test/server.sh`, and the `suspect` version in `.github/actions/setup-suspect/action.yml`.
+- **Pin everything.** Actions by commit, tools by version, and the server image by digest. Dependabot updates the actions and npm packages. The server version is in `test/server.sh`, the SDK toolchains are in `sdk/build.sh`, and the `suspect` version in `.github/actions/setup-suspect/action.yml`.

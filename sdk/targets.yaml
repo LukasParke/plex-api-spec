@@ -1,0 +1,51 @@
+# The SDKs generated from this spec. Generate and build them with `npm run sdk`.
+#
+# `spec` is the file sdk/build.sh writes: plex-api-spec.yaml with
+# overlays/suspect.overlay.yaml applied. A package version changes when that SDK
+# is released, not when the spec changes.
+spec: ../out/plex-api-spec.yaml
+owner: plex-api-spec
+# Binary bodies are written the OpenAPI 3.0 way (`format: binary`) for Speakeasy.
+compatibility_profiles: [legacy-binary-string-v1]
+targets:
+  - backend: typescript-http
+    package_name: "@parke.dev/plexjs"
+    package_version: 0.47.0
+  - backend: python-http
+    package_name: "plex-api-client"
+    package_version: 0.37.0
+    import_name: plex_api_client
+  - backend: go-http
+    package_name: "github.com/LukasParke/plexgo"
+    package_version: 0.31.0
+  - backend: java-http
+    package_name: "dev.plexapi:plexapi"
+    package_version: 0.26.0
+    import_name: dev.plexapi.sdk
+  - backend: csharp-http
+    package_name: "LukeHagar.PlexAPI.SDK"
+    package_version: 0.23.0
+    import_name: LukeHagar.PlexAPI.SDK
+  - backend: ruby-http
+    package_name: "plex_ruby_sdk"
+    package_version: 0.18.0
+    import_name: PlexRubySDK
+  - backend: php-http
+    package_name: "lukehagar/plex-api"
+    package_version: 0.15.0
+    import_name: LukeHagar\Plex_API
+  - backend: rust-http
+    package_name: "plex-api"
+    package_version: 0.2.0
+  - backend: dart-http
+    package_name: "plexdart"
+    package_version: 0.2.0
+  - backend: cpp-http
+    package_name: "plexcpp"
+    package_version: 0.2.0
+  - backend: kotlin-http
+    package_name: "dev.parke.plexkt:plexkt"
+    package_version: 0.1.0
+  - backend: swift-http
+    package_name: "PlexSwift"
+    package_version: 0.1.0
