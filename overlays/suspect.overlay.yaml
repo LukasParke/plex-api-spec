@@ -1,0 +1,40 @@
+overlay: 1.1.0
+info:
+  title: Plex SDK generation with suspect
+  version: 2.0.0
+  description: >-
+    Says in OpenAPI 3.2 what plex-api-spec.yaml, which is 3.1, cannot say. The
+    spec stays the contract: an edit belongs here only when it would break the
+    Speakeasy SDKs or needs OpenAPI 3.2. Everything else is fixed in the spec.
+extends: ../plex-api-spec.yaml
+actions:
+  # OpenAPI 3.2 describes one event at a time with itemSchema.
+  - target: $
+    description: Use OpenAPI 3.2 for event streams
+    update:
+      openapi: 3.2.0
+  - target: $.paths['/:/eventsource/notifications'].get.responses['200'].content['text/event-stream'].schema
+    description: Replace the 3.1 stand-in for an event with itemSchema
+    remove: true
+  - target: $.paths['/:/eventsource/notifications'].get.responses['200'].content['text/event-stream']
+    update:
+      itemSchema:
+        title: NotificationEvent
+        description: A server-sent event
+        type: object
+        required: [event, data]
+        properties:
+          event:
+            description: The notification type, or `ping` for an empty event that keeps the connection open
+            type: string
+          data:
+            description: The notification as JSON
+            type: string
+            contentMediaType: application/json
+            contentSchema:
+              $ref: '#/components/schemas/NotificationEventData'
+
+  # plex.tv only answers these in XML, and suspect has no XML codec yet.
+  - target: $.paths[*][*].responses[*].content['application/xml'].schema
+    description: Return XML responses as raw bytes
+    remove: true
