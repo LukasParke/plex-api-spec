@@ -1,0 +1,163 @@
+overlay: 1.1.0
+info:
+  title: Plex SDK generation with suspect
+  version: 1.0.0
+  description: >-
+    Makes wire behavior explicit where plex-api-spec.yaml leaves it undefined, so
+    suspect can generate SDKs from it. Kept separate from the spec because the
+    Speakeasy SDKs regenerate from the spec nightly. Fold these edits into the
+    spec once the last SDK has moved over.
+extends: ../plex-api-spec.yaml
+actions:
+  # deepObject is only defined with explode: true. OpenAPI's default for it is false.
+  - target: $.paths[*][*].parameters[?@.style == 'deepObject']
+    description: Send deepObject parameters as name[key]=value
+    update:
+      explode: true
+
+  # Form fields the spec does not name have no defined encoding.
+  - target: $.paths[*][*].requestBody.content['application/x-www-form-urlencoded'].schema
+    description: Close url-encoded forms to the documented fields
+    update:
+      additionalProperties: false
+  - target: $.paths[*][*].requestBody.content['multipart/form-data'].schema
+    description: Close multipart forms to the documented fields
+    update:
+      additionalProperties: false
+
+  # allOf [BoolInt, {type: integer, default: 0}] is just BoolInt, whose default is already 0.
+  - target: $.paths['/resources'].get.parameters[?@.name == 'includeHttps' || @.name == 'includeRelay' || @.name == 'includeIPv6'].schema.allOf
+    description: Drop the redundant allOf around BoolInt
+    remove: true
+  - target: $.paths['/resources'].get.parameters[?@.name == 'includeHttps' || @.name == 'includeRelay' || @.name == 'includeIPv6'].schema
+    update:
+      $ref: '#/components/schemas/BoolInt'
+
+  # X-Plex-Client-Identifier is already a required header parameter here.
+  - target: $.paths['/pins'].post.security[?@.clientIdentifier]
+    description: Send the client identifier once, as the declared parameter
+    remove: true
+  - target: $.paths['/pins/{pinId}'].get.security[?@.clientIdentifier]
+    remove: true
+
+  # XML bodies described with JSON Schemas. Expose the raw document.
+  - target: $.paths[*][*].responses[*].content['application/xml'].schema
+    description: Return XML responses as raw bytes
+    remove: true
+  - target: $.paths['/:/websockets/notifications'].get.responses['200'].content['application/octet-stream'].schema
+    description: WebSocket frames are not a JSON body
+    remove: true
+
+  # These four describe an HTML acknowledgement with the JSON SuccessResponse schema.
+  - target: $.paths['/media/subscriptions/process'].post.responses['200'].content['text/html'].schema
+    remove: true
+  - target: $.paths['/updater/apply'].put.responses['200'].content['text/html'].schema
+    remove: true
+  - target: $.paths['/butler/{butlerTask}'].post.responses['200'].content['text/html'].schema
+    remove: true
+  - target: $.paths['/livetv/dvrs/{dvrId}/reloadGuide'].post.responses['200'].content['text/html'].schema
+    remove: true
+
+  - target: $.paths['/log'].post.requestBody.content['text/plain']
+    description: The log body is plain text, not a JSON object
+    remove: true
+  - target: $.paths['/log'].post.requestBody.content
+    update:
+      text/plain:
+        schema:
+          type: string
+
+  # Item[Location][uri] nests two levels, which deepObject does not define.
+  # Spell out the wire names given in the parameter's own description.
+  - target: $.paths['/playlists/{playlistId}/items/{generatorId}'].put.parameters[?@.name == 'Item']
+    description: Replace the nested Item object with its documented query names
+    remove: true
+  - target: $.paths['/playlists/{playlistId}/items/{generatorId}'].put.parameters
+    update:
+      - { name: 'Item[title]', in: query, schema: { type: string } }
+      - { name: 'Item[type]', in: query, schema: { type: integer } }
+      - { name: 'Item[target]', in: query, schema: { type: string } }
+      - { name: 'Item[targetTagID]', in: query, schema: { type: integer } }
+      - { name: 'Item[locationID]', in: query, schema: { type: integer } }
+      - { name: 'Item[Location][uri]', in: query, schema: { type: string } }
+      - { name: 'Item[Policy][scope]', in: query, schema: { type: string, enum: [all, count] } }
+      - { name: 'Item[Policy][value]', in: query, schema: { type: integer } }
+      - { name: 'Item[Policy][unwatched]', in: query, schema: { $ref: '#/components/schemas/BoolInt' } }
+
+  # allOf used only to attach a description to a number. Merge the two.
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.allowCameraUpload.allOf"
+    remove: true
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.allowCameraUpload"
+    update: {"description": "Indicates if the user is allowed to upload from a camera.", "type": "integer", "format": "int32", "enum": [0, 1], "default": 0, "example": 1, "x-speakeasy-enums": ["DISABLE", "ENABLE"]}
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.allowChannels.allOf"
+    remove: true
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.allowChannels"
+    update: {"description": "Indicates if the user has access to channels.", "type": "integer", "format": "int32", "enum": [0, 1], "default": 0, "example": 1, "x-speakeasy-enums": ["DISABLE", "ENABLE"]}
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.allowSubtitleAdmin.allOf"
+    remove: true
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.allowSubtitleAdmin"
+    update: {"description": "Indicates if the user can manage subtitles.", "type": "integer", "format": "int32", "enum": [0, 1], "default": 0, "example": 1, "x-speakeasy-enums": ["DISABLE", "ENABLE"]}
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.allowSync.allOf"
+    remove: true
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.allowSync"
+    update: {"description": "Indicates if the user is allowed to sync media.", "type": "integer", "format": "int32", "enum": [0, 1], "default": 0, "example": 1, "x-speakeasy-enums": ["DISABLE", "ENABLE"]}
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.allowTuners.allOf"
+    remove: true
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.allowTuners"
+    update: {"description": "Indicates if the user is allowed to use tuners.", "type": "integer", "format": "int32", "enum": [0, 1], "default": 0, "example": 1, "x-speakeasy-enums": ["DISABLE", "ENABLE"]}
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.home.allOf"
+    remove: true
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.home"
+    update: {"description": "Indicates if the user is part of a home group.", "type": "integer", "format": "int32", "enum": [0, 1], "default": 0, "example": 1, "x-speakeasy-enums": ["DISABLE", "ENABLE"]}
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.protected.allOf"
+    remove: true
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.protected"
+    update: {"description": "Indicates whether the account is protected.", "type": "integer", "format": "int32", "enum": [0, 1], "default": 0, "example": 1, "x-speakeasy-enums": ["DISABLE", "ENABLE"]}
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.restricted.allOf"
+    remove: true
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.restricted"
+    update: {"description": "Indicates if the user has restricted access.", "type": "integer", "format": "int32", "enum": [0, 1], "default": 0, "example": 1, "x-speakeasy-enums": ["DISABLE", "ENABLE"]}
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.Server.items.properties.allLibraries.allOf"
+    remove: true
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.Server.items.properties.allLibraries"
+    update: {"description": "Indicates if the user has access to all libraries.", "type": "integer", "format": "int32", "enum": [0, 1], "default": 0, "example": 1, "x-speakeasy-enums": ["DISABLE", "ENABLE"]}
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.Server.items.properties.owned.allOf"
+    remove: true
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.Server.items.properties.owned"
+    update: {"description": "Indicates if the user owns the server.", "type": "integer", "format": "int32", "enum": [0, 1], "default": 0, "example": 1, "x-speakeasy-enums": ["DISABLE", "ENABLE"]}
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.Server.items.properties.pending.allOf"
+    remove: true
+  - target: "$.paths['/users'].get.responses['200'].content['application/json'].schema.properties.MediaContainer.properties.User.items.properties.Server.items.properties.pending"
+    update: {"description": "Indicates if the server is pending approval.", "type": "integer", "format": "int32", "enum": [0, 1], "default": 0, "example": 1, "x-speakeasy-enums": ["DISABLE", "ENABLE"]}
+  - target: "$.components.schemas.Metadata.properties.lastViewedAt.allOf"
+    remove: true
+  - target: "$.components.schemas.Metadata.properties.lastViewedAt"
+    update: {"$ref": "#/components/schemas/PlexDateTime", "description": "When a user has watched or listened to an item, this contains a timestamp (epoch seconds) for that last consumption time."}
+  - target: "$.components.schemas.Stream.properties.streamType.allOf"
+    remove: true
+  - target: "$.components.schemas.Stream.properties.streamType"
+    update: {"type": "integer", "format": "int32", "enum": [1, 2, 3], "example": 1, "x-speakeasy-enums": ["VIDEO", "AUDIO", "SUBTITLE"], "description": "|-\n                Stream type:\n                  - VIDEO = 1 (Video stream)\n                  - AUDIO = 2 (Audio stream)\n                  - SUBTITLE = 3 (Subtitle stream)"}
+  - target: "$.components.schemas.UserProfile.properties.autoSelectSubtitle.allOf"
+    remove: true
+  - target: "$.components.schemas.UserProfile.properties.autoSelectSubtitle"
+    update: {"type": "integer", "format": "int32", "enum": [0, 1, 2], "default": 0, "example": 1, "x-speakeasy-enums": ["MANUALLY_SELECTED", "SHOWN_WITH_FOREIGN_AUDIO", "ALWAYS_ENABLED"], "description": "The auto-select subtitle mode (0 = Manually selected, 1 = Shown with foreign audio, 2 = Always enabled)"}
+  - target: "$.components.schemas.UserProfile.properties.defaultAudioAccessibility.allOf"
+    remove: true
+  - target: "$.components.schemas.UserProfile.properties.defaultAudioAccessibility"
+    update: {"type": "integer", "format": "int32", "enum": [0, 1, 2, 3], "default": 0, "example": 0, "x-speakeasy-enums": ["PREFER_NON_ACCESSIBILITY", "PREFER_ACCESSIBILITY", "ONLY_ACCESSIBILITY", "ONLY_NON_ACCESSIBILITY"], "description": "The audio accessibility mode (0 = Prefer non-accessibility audio, 1 = Prefer accessibility audio, 2 = Only show accessibility audio, 3 = Only show non-accessibility audio)"}
+  - target: "$.components.schemas.UserProfile.properties.defaultSubtitleAccessibility.allOf"
+    remove: true
+  - target: "$.components.schemas.UserProfile.properties.defaultSubtitleAccessibility"
+    update: {"type": "integer", "format": "int32", "enum": [0, 1, 2, 3], "default": 0, "example": 1, "x-speakeasy-enums": ["PREFER_NON_SDH", "PREFER_SDH", "ONLY_SDH", "ONLY_NON_SDH"], "description": "The subtitles for the deaf or hard-of-hearing (SDH) searches mode (0 = Prefer non-SDH subtitles, 1 = Prefer SDH subtitles, 2 = Only show SDH subtitles, 3 = Only show non-SDH subtitles)"}
+  - target: "$.components.schemas.UserProfile.properties.defaultSubtitleForced.allOf"
+    remove: true
+  - target: "$.components.schemas.UserProfile.properties.defaultSubtitleForced"
+    update: {"type": "integer", "format": "int32", "enum": [0, 1, 2, 3], "default": 0, "example": 1, "x-speakeasy-enums": ["PREFER_NON_FORCED", "PREFER_FORCED", "ONLY_FORCED", "ONLY_NON_FORCED"], "description": "The forced subtitles searches mode (0 = Prefer non-forced subtitles, 1 = Prefer forced subtitles, 2 = Only show forced subtitles, 3 = Only show non-forced subtitles)"}
+  - target: "$.components.schemas.UserProfile.properties.mediaReviewsVisibility.allOf"
+    remove: true
+  - target: "$.components.schemas.UserProfile.properties.mediaReviewsVisibility"
+    update: {"type": "integer", "format": "int32", "enum": [0, 1, 2, 3], "default": 0, "example": 1, "x-speakeasy-enums": ["NO_ONE", "CRITICS_ONLY", "PLEX_USERS_ONLY", "PLEX_USERS_AND_CRITICS"], "description": "Whether or not the account has media reviews visibility enabled"}
+  - target: "$.components.schemas.UserProfile.properties.watchedIndicator.allOf"
+    remove: true
+  - target: "$.components.schemas.UserProfile.properties.watchedIndicator"
+    update: {"type": "integer", "format": "int32", "enum": [0, 1, 2, 3], "default": 0, "example": 1, "x-speakeasy-enums": ["NONE", "MOVIES_AND_TV_SHOWS", "MOVIES", "TV_SHOWS"], "description": "Whether or not media watched indicators are enabled (little orange dot on media)"}

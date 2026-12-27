@@ -46,6 +46,18 @@ npx redocly respect workflows/server-health-check.yaml --input plexToken=... --i
 2. Reference operations by `operationId: $sourceDescriptions.plex-api.<operationId>` — the lint gate verifies it exists and that any `in: path` parameters match the operation's path template.
 3. `npm run validate` before pushing.
 
+## Generating SDKs with suspect
+
+`overlays/suspect.overlay.yaml` states the wire behavior this spec leaves undefined, so [suspect](https://github.com/LukasParke/suspect) can generate SDKs from it. The spec itself stays as is while the Speakeasy SDKs still regenerate from it.
+
+```bash
+suspect overlay explain overlays/suspect.overlay.yaml plex-api-spec.yaml --check   # fails if an edit matches nothing
+suspect overlay apply overlays/suspect.overlay.yaml plex-api-spec.yaml -o /tmp/plex.yaml
+suspect gen sdk /tmp/plex.yaml --profile python-http \
+  --package-name plex-api-client --package-version 0.37.0 --import-name plex_api_client \
+  --compatibility-profile legacy-binary-string-v1 --output /tmp/sdk
+```
+
 ## Rules of the road
 
 - **Don't lower the bar.** Vacuum `--min-score` and the redocly ratchet rules (`operation-parameters-unique`, `no-path-trailing-slash`, currently `warn` for pre-existing issues) may only hold or improve.
