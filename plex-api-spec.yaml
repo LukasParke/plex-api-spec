@@ -28037,10 +28037,10 @@ paths:
           explode: false
           schema:
             type: array
+            minItems: 50
+            maxItems: 50
             items:
               type: integer
-              minimum: 50
-              maximum: 50
         - name: limit
           description: The limit of the number of items to fetch; defaults to 50
           in: query
