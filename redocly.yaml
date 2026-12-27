@@ -13,6 +13,12 @@ rules:
   # so this is promoted to error per the ratchet note that used to live
   # here. If the generator reintroduces duplicates, CI now catches it.
   operation-parameters-unique: error
+  # Every example matches its schema. A broken example misleads readers and
+  # breaks mock servers, so a new one fails the build.
+  no-invalid-media-type-examples: error
+  no-invalid-schema-examples: error
+  no-invalid-parameter-examples: error
+  operation-4xx-response: error
   # Ratchet: two pre-existing trailing-slash paths in the generated spec.
   # Warn now, promote to error once the generator is fixed. Do not add new
   # violations.
