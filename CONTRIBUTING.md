@@ -1,52 +1,68 @@
 # Contributing
 
-## How CI validates API updates
+The spec is the contract that the SDKs are generated from. If an SDK shows a wrong type or a missing field, correct `plex-api-spec.yaml`, and prove the correction against a real server.
 
-Three tiers, in order of increasing cost:
+## Check your change
 
-### 1. Static gate — `validate.yml` (every PR, forks included, ~3 min)
-
-No secrets, no Docker. Blocks merge on:
-
-- **Format** — prettier over `plex-api-spec.yaml`, `workflows/*.yaml`, `plugins/*.js`
-- **OpenAPI lint** — redocly (`recommended`), speakeasy (pinned to the generator version), vacuum (pinned, checksum-verified, ratcheted `--min-score 25`)
-- **Arazzo lint** — redocly structural rules plus `plex/operation-ref-resolves` (`plugins/arazzo-ref-rules.js`), which resolves every step's `operationId`/`operationPath` against `plex-api-spec.yaml` and checks path-parameter names. A dangling or typo'd reference fails here, not at runtime.
-
-### 2. Contract tests — `contract-test.yml` (same-repo PRs and main)
-
-Boots a throwaway PMS (docker compose) behind the Arbiter proxy with spec validation enabled, seeds a library section (`scripts/seed-library.sh`), and runs every Arazzo workflow with `redocly respect`. Fails on workflow assertion errors or Arbiter-reported spec gaps. Skipped on fork PRs (secrets unavailable) — the static gate still covers those.
-
-**Required secret: `PLEX_ACCOUNT_TOKEN`** — a long-lived Plex account token (X-Plex-Token). Claim tokens expire within minutes, so CI mints a fresh one per run from this token (`plex.tv/api/claim/token.json`); a static claim token cannot work as a secret. Find your account token via [Plex's guide](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/), then: `gh secret set PLEX_ACCOUNT_TOKEN`. Until it is set, runtime tiers skip with a warning instead of failing. Note: claimed CI servers register on that account's device list; purge them periodically.
-
-### 3. Nightly discovery — `discovery.yml`
-
-Synthetic traffic against a fresh PMS, diffed against the spec with `arbiter diff --exit-on-gap`. Undocumented endpoints/params fail the run and open-or-update a `spec-drift` issue; a clean run auto-closes it.
-
-## Reproduce CI locally
+You need Node 24, and Docker or Podman.
 
 ```bash
 npm ci
-npm run validate   # prettier + redocly (incl. ref resolution)
-npm run lint:speakeasy
+npm run validate   # formatting and lint, a few seconds
+npm test           # the spec against a real server, about a minute
 ```
 
-Runtime tier locally:
+`npm test` also needs [`suspect`](https://github.com/LukasParke/suspect). If it isn't installed, the test prints the command that installs the version CI uses.
 
-```bash
-export PLEX_CLAIM_TOKEN=$(curl -sf "https://plex.tv/api/claim/token.json?token=<your-account-token>" | jq -r .claimToken)
-docker compose up -d pms
-# build arbiter from a sibling clone, then:
-scripts/seed-library.sh    # needs PLEX_TOKEN
-npx redocly respect workflows/server-health-check.yaml --input plexToken=... --input baseUrl=http://localhost:32400
-```
+You don't need a Plex account or a token. The test starts its own server in a container, fills it with the small clips in `test/media`, and removes it afterwards.
+
+## What `npm test` does
+
+1. `test/server.sh` starts Plex Media Server, at the version pinned in that file.
+2. `test/exercise.mjs` sends requests through a recording proxy. It creates libraries, playlists, collections and play queues, then sends every GET operation in the spec that a local server can answer. It also listens for events.
+3. The [Arazzo workflows](workflows/README.md) run against the same server.
+4. `suspect traffic audit` compares every response with the spec.
+
+The test fails if the server sends:
+
+- a value that contradicts the spec, such as a string where the spec says integer, or an object without a required field
+- an operation, status or field that the spec doesn't mention
+
+The report names the field and where to correct it. Everything is in `test/results`: `audit.txt` is the full report, and `traffic.scj` holds the recorded responses.
+
+`KEEP=1 npm test` leaves the server running so you can look around. `npm run test:server` starts only the server, `test/server.sh down` removes it, and `PLEX_IMAGE` picks another server version.
+
+### Correcting the spec
+
+- **A required field is missing from some responses.** Don't make it optional straight away. Usually two different objects share one schema, so split the schema. The report says what the objects without the field have in common.
+- **A field has another type than the spec says.** Correct the type. If only one operation sends it differently, give that operation its own schema.
+- **An operation answers 404 whatever you send.** Check it on a real server, then remove it.
+
+### Covering a new operation
+
+GET operations are covered automatically once they are in the spec. If one needs a specific ID or query value, add it to `ids` or `queries` in `test/exercise.mjs`. Operations that write need a line of their own in the same file.
+
+The script changes and deletes data, so it refuses to run against a server that somebody has claimed.
+
+## What CI runs
+
+| Workflow | When | What |
+| --- | --- | --- |
+| `validate.yml` | Every pull request | Formatting, OpenAPI lint (Redocly, Speakeasy, Vacuum) and Arazzo lint |
+| `contract-test.yml` | Pull requests that change the spec or the tests | `npm test` |
+| `server-drift.yml` | Every night | `npm test` against the newest Plex Media Server. Opens one `spec-drift` issue when Plex changes something, and closes it when the spec matches again |
+| `sdk_generation.yaml` | When the spec changes on `main` | Bundles the spec for Speakeasy |
+
+None of the checks needs a secret, so they run the same on forks.
 
 ## Adding an Arazzo workflow
 
-1. Copy an existing file in `workflows/` as a template.
-2. Reference operations by `operationId: $sourceDescriptions.plex-api.<operationId>` — the lint gate verifies it exists and that any `in: path` parameters match the operation's path template.
-3. `npm run validate` before pushing.
+1. Copy a file in `workflows/`.
+2. Refer to operations as `operationId: $sourceDescriptions.plex-api.<operationId>`. The lint checks that the operation exists and that the path parameters match.
+3. Read response values with a JSON pointer: `$response.body#/MediaContainer/size`.
+4. Run `npm test`, which runs every workflow in the folder.
 
-## Rules of the road
+## Rules
 
-- **Don't lower the bar.** Vacuum `--min-score` and the redocly ratchet rules (`operation-parameters-unique`, `no-path-trailing-slash`, currently `warn` for pre-existing issues) may only hold or improve.
-- **Pinned everything.** Actions by SHA, tools by version (redocly in `package.json`, speakeasy/vacuum in `validate.yml`, Arbiter in `plex-harness/action.yml`, PMS in `docker-compose.yml`). Bumps are deliberate, via dependabot where possible.
+- **Don't lower the bar.** Vacuum's `--min-score` and the lint rules may only get stricter.
+- **Pin everything.** Actions by commit, tools by version, and the server image by digest. Dependabot updates the actions and npm packages. The server version is in `test/server.sh`, and the `suspect` version in `.github/actions/setup-suspect/action.yml`.

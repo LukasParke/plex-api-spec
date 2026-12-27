@@ -1,31 +1,42 @@
-name: Generate
-permissions:
-  checks: write
-  contents: write
-  pull-requests: write
-  statuses: write
-"on":
+name: Publish spec to the Speakeasy registry
+
+# Runs when the spec changes. It used to run every hour, and each run pushed an
+# empty commit to main.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "plex-api-spec.yaml"
+      - ".speakeasy/**"
+      - ".github/workflows/sdk_generation.yaml"
   workflow_dispatch:
     inputs:
       force:
         description: Force generation of SDKs
         type: boolean
         default: false
-  schedule:
-    - cron: 0 * * * *
-  push:
-    branches:
-      - main
-    paths:
-      - .github/workflows/sdk_generation.yaml
-      - ./plex-api-spec.yaml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speakeasy
+  cancel-in-progress: false
+
 jobs:
   generate:
-    uses: speakeasy-api/sdk-generation-action/.github/workflows/workflow-executor.yaml@v15
+    permissions:
+      checks: write
+      contents: write
+      pull-requests: write
+      statuses: write
+    # The action and the CLI are pinned because this job can push to main.
+    uses: speakeasy-api/sdk-generation-action/.github/workflows/workflow-executor.yaml@df23d258ff635034e785e20576302ebf581b4c95 # v15
     with:
       force: ${{ github.event.inputs.force }}
       mode: direct
-      speakeasy_version: latest
+      speakeasy_version: 1.814.8
     secrets:
       github_access_token: ${{ secrets.GITHUB_TOKEN }}
       speakeasy_api_key: ${{ secrets.SPEAKEASY_API_KEY }}

@@ -1,11 +1,9 @@
 arazzo: '1.0.0'
 info:
   title: Plex Server Health Check
-  version: 1.0.0
+  version: 2.0.0
   description: |
-    Verifies that a Plex Media Server is online and accessible by checking
-    its identity, capabilities, and features. This workflow is useful for
-    monitoring, CI/CD health checks, and onboarding validation.
+    Checks that a Plex Media Server is up and that a token works on it.
 
 sourceDescriptions:
   - name: plex-api
@@ -14,29 +12,21 @@ sourceDescriptions:
 
 workflows:
   - workflowId: healthCheck
-    summary: Check Plex server health and capabilities
+    summary: Check that a server is up and answers with a token
     description: |
-      Performs a lightweight health check against a Plex Media Server.
-      Steps:
-      1. Verify the server identity (name, version, machine ID)
-      2. Retrieve server features and capabilities
-      3. Verify the server responds with valid data
+      1. Read the public identity, which needs no token
+      2. Read the server details and check that both name the same server
     inputs:
       type: object
       properties:
         plexToken:
           type: string
-          description: X-Plex-Token for authenticated requests
-        baseUrl:
-          type: string
-          description: Base URL of the Plex server (e.g., http://localhost:32400)
-          default: http://localhost:32400
+          description: X-Plex-Token of the server. An unclaimed server accepts any value.
       required:
         - plexToken
-        - baseUrl
     steps:
       - stepId: checkIdentity
-        description: Verify the server identity endpoint responds
+        description: Check that the server responds
         operationId: $sourceDescriptions.plex-api.getIdentity
         parameters:
           - name: X-Plex-Token
@@ -44,25 +34,13 @@ workflows:
             value: $inputs.plexToken
         successCriteria:
           - condition: $statusCode == 200
-          - condition: $response.body.MediaContainer.machineIdentifier != null
+          - condition: $response.body#/MediaContainer/machineIdentifier != null
         outputs:
-          serverVersion: $response.body.MediaContainer.version
-          machineIdentifier: $response.body.MediaContainer.machineIdentifier
-
-      - stepId: checkFeatures
-        description: Retrieve server features to validate capability set
-        operationId: $sourceDescriptions.plex-api.getFeatures
-        parameters:
-          - name: X-Plex-Token
-            in: header
-            value: $inputs.plexToken
-        successCriteria:
-          - condition: $statusCode == 200
-        outputs:
-          featuresCount: $response.body.MediaContainer.size
+          serverVersion: $response.body#/MediaContainer/version
+          machineIdentifier: $response.body#/MediaContainer/machineIdentifier
 
       - stepId: checkServerInfo
-        description: Get detailed server information
+        description: Check that the token works and the same server answers
         operationId: $sourceDescriptions.plex-api.getServerInfo
         parameters:
           - name: X-Plex-Token
@@ -70,16 +48,15 @@ workflows:
             value: $inputs.plexToken
         successCriteria:
           - condition: $statusCode == 200
-          - condition: $response.body.MediaContainer.machineIdentifier == $steps.checkIdentity.outputs.machineIdentifier
+          - condition: $response.body#/MediaContainer/machineIdentifier == $steps.checkIdentity.outputs.machineIdentifier
         outputs:
-          serverName: $response.body.MediaContainer.friendlyName
-          platform: $response.body.MediaContainer.platform
-          platformVersion: $response.body.MediaContainer.platformVersion
+          serverName: $response.body#/MediaContainer/friendlyName
+          platform: $response.body#/MediaContainer/platform
+          platformVersion: $response.body#/MediaContainer/platformVersion
 
     outputs:
-      healthy: "true"
       serverName: $steps.checkServerInfo.outputs.serverName
       serverVersion: $steps.checkIdentity.outputs.serverVersion
       machineIdentifier: $steps.checkIdentity.outputs.machineIdentifier
       platform: $steps.checkServerInfo.outputs.platform
-      featuresCount: $steps.checkFeatures.outputs.featuresCount
+      platformVersion: $steps.checkServerInfo.outputs.platformVersion

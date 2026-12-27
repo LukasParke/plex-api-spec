@@ -1,10 +1,9 @@
 arazzo: '1.0.0'
 info:
   title: Manage Plex Playlists
-  version: 1.0.0
+  version: 2.0.0
   description: |
-    Demonstrates playlist management operations including listing existing
-    playlists, creating a new playlist, and retrieving playlist details.
+    Creates a playlist, then reads it back. It leaves the playlist on the server.
 
 sourceDescriptions:
   - name: plex-api
@@ -13,31 +12,96 @@ sourceDescriptions:
 
 workflows:
   - workflowId: managePlaylists
-    summary: List, create, and inspect playlists
+    summary: Create a playlist and read it back
     description: |
-      Three-step workflow:
-      1. List all existing playlists
-      2. Create a new playlist (if title is provided)
-      3. Retrieve watchlist for the user
+      1. Find a movie to put in the playlist
+      2. Create a playlist with it
+      3. Read the playlist back
+      4. List all playlists
     inputs:
       type: object
       properties:
         plexToken:
           type: string
-          description: X-Plex-Token for authenticated requests
-        baseUrl:
+          description: X-Plex-Token of the server. An unclaimed server accepts any value.
+        playlistTitle:
           type: string
-          description: Base URL of the Plex server
-          default: http://localhost:32400
-        newPlaylistTitle:
-          type: string
-          description: Optional title for a new playlist to create
+          description: Title of the playlist
+          default: Contract Workflow
       required:
         - plexToken
-        - baseUrl
+        - playlistTitle
     steps:
+      - stepId: getServer
+        description: Read the ID of the server, which item URIs need
+        operationId: $sourceDescriptions.plex-api.getIdentity
+        parameters:
+          - name: X-Plex-Token
+            in: header
+            value: $inputs.plexToken
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          machineIdentifier: $response.body#/MediaContainer/machineIdentifier
+
+      - stepId: findItem
+        description: Find a movie
+        operationId: $sourceDescriptions.plex-api.getLibraryItems
+        parameters:
+          - name: type
+            in: query
+            value: 1
+          - name: X-Plex-Token
+            in: header
+            value: $inputs.plexToken
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/MediaContainer/size > 0
+        outputs:
+          ratingKey: $response.body#/MediaContainer/Metadata/0/ratingKey
+
+      - stepId: createPlaylist
+        description: Create the playlist
+        operationId: $sourceDescriptions.plex-api.createPlaylist
+        parameters:
+          - name: title
+            in: query
+            value: $inputs.playlistTitle
+          - name: type
+            in: query
+            value: video
+          - name: smart
+            in: query
+            value: 0
+          - name: uri
+            in: query
+            value: server://{$steps.getServer.outputs.machineIdentifier}/com.plexapp.plugins.library/library/metadata/{$steps.findItem.outputs.ratingKey}
+          - name: X-Plex-Token
+            in: header
+            value: $inputs.plexToken
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/MediaContainer/Metadata/0/title == $inputs.playlistTitle
+        outputs:
+          playlistKey: $response.body#/MediaContainer/Metadata/0/ratingKey
+
+      - stepId: getItems
+        description: Read the playlist back
+        operationId: $sourceDescriptions.plex-api.getPlaylistItems
+        parameters:
+          - name: playlistId
+            in: path
+            value: $steps.createPlaylist.outputs.playlistKey
+          - name: X-Plex-Token
+            in: header
+            value: $inputs.plexToken
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          itemCount: $response.body#/MediaContainer/size
+
       - stepId: listPlaylists
-        description: Retrieve all playlists for the current user
+        description: List all playlists
         operationId: $sourceDescriptions.plex-api.listPlaylists
         parameters:
           - name: X-Plex-Token
@@ -45,51 +109,11 @@ workflows:
             value: $inputs.plexToken
         successCriteria:
           - condition: $statusCode == 200
+          - condition: $response.body#/MediaContainer/size > 0
         outputs:
-          playlists: $response.body.MediaContainer.Metadata
-          playlistCount: $response.body.MediaContainer.size
-
-      - stepId: createPlaylist
-        description: Create a new playlist if a title is provided
-        operationId: $sourceDescriptions.plex-api.createPlaylist
-        parameters:
-          - name: title
-            in: query
-            value: $inputs.newPlaylistTitle
-          - name: type
-            in: query
-            value: video
-          - name: X-Plex-Token
-            in: header
-            value: $inputs.plexToken
-        successCriteria:
-          - condition: $statusCode == 200
-          - condition: $inputs.newPlaylistTitle != null
-        onFailure:
-          - name: skipIfNoTitle
-            type: goto
-            stepId: getWatchlist
-            criteria:
-              - condition: $inputs.newPlaylistTitle == null
-        outputs:
-          newPlaylistKey: $response.body.MediaContainer.Metadata[0].ratingKey
-
-      - stepId: getWatchlist
-        description: Retrieve the user's watchlist
-        operationId: $sourceDescriptions.plex-api.getWatchlist
-        parameters:
-          - name: X-Plex-Token
-            in: header
-            value: $inputs.plexToken
-        successCriteria:
-          - condition: $statusCode == 200
-        outputs:
-          watchlistItems: $response.body.MediaContainer.Metadata
-          watchlistCount: $response.body.MediaContainer.size
+          playlists: $response.body#/MediaContainer/Metadata
 
     outputs:
+      playlistKey: $steps.createPlaylist.outputs.playlistKey
+      itemCount: $steps.getItems.outputs.itemCount
       playlists: $steps.listPlaylists.outputs.playlists
-      playlistCount: $steps.listPlaylists.outputs.playlistCount
-      newPlaylistKey: $steps.createPlaylist.outputs.newPlaylistKey
-      watchlistItems: $steps.getWatchlist.outputs.watchlistItems
-      watchlistCount: $steps.getWatchlist.outputs.watchlistCount
