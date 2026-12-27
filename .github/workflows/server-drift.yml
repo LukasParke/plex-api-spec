@@ -1,0 +1,103 @@
+name: Server Drift
+
+# Runs the contract tests against the newest Plex Media Server release every
+# night. When Plex changes the API, this opens (or updates) one issue that says
+# what changed, and closes it when the spec matches again.
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-drift
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Spec matches the newest server
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      result: ${{ steps.test.outputs.result }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-suspect
+
+      - name: Test the spec against the newest server
+        id: test
+        env:
+          PLEX_IMAGE: docker.io/plexinc/pms-docker:latest
+        run: |
+          mkdir -p report
+          if npm test --silent > report/result.txt 2>&1; then
+            echo "result=match" >> "$GITHUB_OUTPUT"
+          elif [ -s test/results/audit.json ]; then
+            echo "result=drift" >> "$GITHUB_OUTPUT"
+          else
+            # The server or the tools failed, which says nothing about the spec.
+            cat report/result.txt
+            echo "::error::The test did not finish."
+            exit 1
+          fi
+          cat report/result.txt
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: drift-report
+          path: report
+          retention-days: 14
+
+  # Only this job can write, and it runs no code from the test.
+  report:
+    name: Update the drift issue
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: drift-report
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.test.outputs.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create spec-drift --force --color D93F0B \
+            --description "The newest Plex Media Server no longer matches the spec"
+          existing=$(gh issue list --label spec-drift --state open --json number --jq '.[0].number // empty')
+          if [ "$RESULT" = match ]; then
+            if [ -n "$existing" ]; then
+              gh issue close "$existing" --comment "The spec matches the newest server again: $RUN"
+            fi
+            exit 0
+          fi
+          {
+            echo "The newest Plex Media Server and the spec disagree: $RUN"
+            echo
+            echo '```'
+            head -c 50000 result.txt
+            echo '```'
+            echo
+            # shellcheck disable=SC2016 # the backticks are Markdown
+            echo 'Reproduce it with `PLEX_IMAGE=docker.io/plexinc/pms-docker:latest npm test`.'
+          } > issue.md
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body-file issue.md
+          else
+            gh issue create --title "The newest Plex Media Server no longer matches the spec" \
+              --label spec-drift --body-file issue.md
+          fi

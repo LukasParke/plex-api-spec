@@ -2,22 +2,16 @@
 
 This directory contains [Arazzo 1.0.0](https://spec.openapis.org/arazzo/latest.html) workflow documents that describe common multi-step API interactions against a Plex Media Server. These workflows are designed for testing, documentation, and automation use cases.
 
-## Prerequisites
-
-- A running Plex Media Server (local or remote)
-- A valid `X-Plex-Token` for authentication
-- The [Plex API OpenAPI specification](../plex-api-spec.yaml) in the parent directory
-
 ## Workflow Files
 
-| Workflow | File | Description | Steps |
-|----------|------|-------------|-------|
-| **Server Health Check** | `server-health-check.yaml` | Verifies server identity, features, and info | 3 |
-| **Browse Library** | `browse-library.yaml` | Lists library sections then items within a section | 2 |
-| **Search & Discover** | `search-and-discover.yaml` | Searches hubs, Discover, and recently added | 3 |
-| **Manage Playlists** | `manage-playlists.yaml` | Lists playlists, creates new ones, gets watchlist | 3 |
-| **Live TV Guide** | `live-tv-guide.yaml` | Lists DVRs, searches EPG, lists recordings | 3 |
-| **User Management** | `user-management.yaml` | Gets account, home users, and server resources | 3 |
+| Workflow | File | What it does | Steps |
+| --- | --- | --- | --- |
+| **Server health check** | `server-health-check.yaml` | Reads the server's identity and settings | 2 |
+| **Browse library** | `browse-library.yaml` | Lists the library sections, the items in one, and one item in full | 3 |
+| **Search and discover** | `search-and-discover.yaml` | Searches all libraries and lists recently added items | 2 |
+| **Manage playlists** | `manage-playlists.yaml` | Finds an item, creates a playlist with it, and reads the playlist back | 5 |
+| **Live TV** | `live-tv-guide.yaml` | Lists the DVRs and tuners | 2 |
+| **User management** | `user-management.yaml` | Lists the home users and servers of a plex.tv account | 2 |
 
 ## Common Inputs
 
@@ -28,14 +22,17 @@ All workflows accept these inputs:
 | `plexToken` | `string` | Yes | X-Plex-Token for authenticated requests |
 | `baseUrl` | `string` | No | Plex server base URL (default: `http://localhost:32400`) |
 
-## Usage with Arbiter
+## Running them
 
-These workflows can be executed using the [Arbiter](https://github.com/LukasParke/arbiter) proxy's replay capabilities or any Arazzo-compatible test runner:
+`npm test` runs every workflow against a throwaway server, except `user-management.yaml`, which needs a plex.tv account. To run one against your own server, use [`suspect`](https://github.com/LukasParke/suspect):
 
 ```bash
-# Example: run the health check workflow
-# (requires an Arazzo-compatible test runner)
+suspect test run workflows/browse-library.yaml \
+  --base-url http://localhost:32400 \
+  --input plexToken="$PLEX_TOKEN"
 ```
+
+`manage-playlists.yaml` creates a playlist. The others only read.
 
 ## Workflow Structure
 

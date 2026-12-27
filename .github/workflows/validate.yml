@@ -13,20 +13,21 @@ on:
       - "plugins/**"
       - "redocly.yaml"
       - ".speakeasy/**"
+      - "test/**"
       - "package.json"
       - "package-lock.json"
-      - ".github/workflows/validate.yml"
+      - ".github/**"
   pull_request:
-    branches: [main]
     paths:
       - "plex-api-spec.yaml"
       - "workflows/**"
       - "plugins/**"
       - "redocly.yaml"
       - ".speakeasy/**"
+      - "test/**"
       - "package.json"
       - "package-lock.json"
-      - ".github/workflows/validate.yml"
+      - ".github/**"
 
 permissions:
   contents: read
@@ -129,3 +130,22 @@ jobs:
       # plugins/arazzo-ref-rules.js.
       - name: Redocly lint workflows (annotations)
         run: npx redocly lint workflows/*.yaml --format=github-actions
+
+  workflow-lint:
+    name: GitHub workflow lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check for mistakes (actionlint 1.7.12)
+        run: |
+          docker run --rm --network none -v "$PWD:/repo:ro" -w /repo \
+            docker.io/rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+
+      - name: Check for security problems (zizmor 1.33.1)
+        run: |
+          docker run --rm --network none -v "$PWD:/repo:ro" -w /repo \
+            ghcr.io/zizmorcore/zizmor@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 \
+            --offline --min-severity medium .github

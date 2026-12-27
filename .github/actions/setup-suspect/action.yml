@@ -1,0 +1,32 @@
+name: Set up suspect
+description: Put the pinned `suspect` CLI on PATH. The first run of a version builds it, later runs use the cache.
+inputs:
+  revision:
+    description: Commit of LukasParke/suspect to build. Pinned; bump deliberately.
+    required: false
+    default: a9a4e54dbafdec5e3b8f6e060b82312fe9e34626
+
+runs:
+  using: composite
+  steps:
+    - name: Restore the CLI
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cargo/suspect
+        key: suspect-${{ runner.os }}-${{ runner.arch }}-${{ inputs.revision }}
+
+    - name: Build the CLI
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        REVISION: ${{ inputs.revision }}
+      run: |
+        cargo install --locked --root ~/.cargo/suspect \
+          --git https://github.com/LukasParke/suspect --rev "$REVISION" suspect-cli
+
+    - name: Add the CLI to PATH
+      shell: bash
+      run: | # zizmor: ignore[github-env] a fixed path, with nothing from the caller in it
+        echo "$HOME/.cargo/suspect/bin" >> "$GITHUB_PATH"
+        "$HOME/.cargo/suspect/bin/suspect" --version
