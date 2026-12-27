@@ -113,6 +113,7 @@ function writeEvents() {
 }
 
 const seen = new Map(); // "GET /path" -> status
+const unanswered = [];
 async function call(
   method,
   path,
@@ -142,6 +143,7 @@ async function call(
     }
   } catch (error) {
     seen.set(`${method} ${note}`, error.name);
+    unanswered.push(`${method} ${path} (${error.name})`);
     return { status: 0, container: {} };
   }
 }
@@ -489,6 +491,6 @@ if (args.verbose)
   for (const [operation, status] of seen)
     if (typeof status !== "number" || status >= 400)
       console.log(`${status} ${operation}`);
-const broken = [...seen].filter(([, status]) => typeof status !== "number");
-for (const [operation, status] of broken)
-  console.log(`No response: ${operation} (${status})`);
+// An operation without a response was not checked, so don't call that a pass.
+for (const request of unanswered) console.log(`No response: ${request}`);
+if (unanswered.length) process.exitCode = 1;
