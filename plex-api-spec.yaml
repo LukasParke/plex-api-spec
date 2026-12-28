@@ -7932,6 +7932,7 @@ paths:
           description: The preferences for this section
           in: query
           style: deepObject
+          explode: true
           schema:
             type: object
           example:
@@ -7966,6 +7967,7 @@ paths:
       summary: Get library sections (main Media Provider Only)
       tags:
         - Library
+      x-speakeasy-usage-example: true
       description: |-
         A library section (commonly referred to as just a library) is a collection of media. Libraries are typed, and depending on their type provide either a flat or a hierarchical view of the media. For example, a music library has an artist > albums > tracks structure, whereas a movie library is flat.
         Libraries have features beyond just being a collection of media; for starters, they include information about supported types, filters and sorts. This allows a client to provide a rich interface around the media (e.g. allow sorting movies by release year).
@@ -9471,12 +9473,12 @@ paths:
         required: true
         content:
           text/plain:
-            example:
-              level: DEBUG
-              message: string value
-              source: string value
+            example: |-
+              level=4&message=Test%20message%201&source=postman
+              level=3&message=Test%20message%202&source=postman
             schema:
-              $ref: "#/components/schemas/LogMessageRequest"
+              description: One URL-encoded `level=…&message=…&source=…` query string per line, with the same fields as `PUT /log`
+              type: string
       responses:
         '200':
           $ref: "#/components/responses/200"
@@ -10407,6 +10409,7 @@ paths:
           description: "Hints describing what we're looking for.  Note: The hint `ratingKey` is required for downloading from a PMS remote."
           in: query
           style: deepObject
+          explode: true
           schema:
             type: object
           example:
@@ -10415,6 +10418,7 @@ paths:
           description: Subscription preferences.
           in: query
           style: deepObject
+          explode: true
           schema:
             type: object
           example:
@@ -10426,6 +10430,7 @@ paths:
               - `source`: Required for downloads to indicate the source of the downloaded content.
           in: query
           style: deepObject
+          explode: true
           schema:
             type: object
           example:
@@ -11577,8 +11582,7 @@ paths:
       tags:
         - Authentication
       description: Create a 4-character PIN for device linking via OAuth. The user must visit https://plex.tv/link and enter the PIN to authorize the device.
-      security:
-        - clientIdentifier: []
+      security: []
       servers:
         - url: https://plex.tv/api/v2
       parameters:
@@ -11712,6 +11716,7 @@ paths:
               pin: example
             schema:
               type: object
+              additionalProperties: false
               properties:
                 authToken:
                   type: string
@@ -13667,10 +13672,7 @@ paths:
           description: Include Https entries in the results
           in: query
           schema:
-            allOf:
-              - $ref: "#/components/schemas/BoolInt"
-              - type: integer
-                default: 0
+            $ref: "#/components/schemas/BoolInt"
           example: 1
         - name: includeRelay
           description: |-
@@ -13678,19 +13680,13 @@ paths:
             E.g: https://10-0-0-25.bbf8e10c7fa20447cacee74cd9914cde.plex.direct:32400
           in: query
           schema:
-            allOf:
-              - $ref: "#/components/schemas/BoolInt"
-              - type: integer
-                default: 0
+            $ref: "#/components/schemas/BoolInt"
           example: 1
         - name: includeIPv6
           description: Include IPv6 entries in the results
           in: query
           schema:
-            allOf:
-              - $ref: "#/components/schemas/BoolInt"
-              - type: integer
-                default: 0
+            $ref: "#/components/schemas/BoolInt"
           example: 1
       responses:
         '200':
@@ -15080,7 +15076,10 @@ paths:
       summary: Get Metadata Agents
       tags:
         - General
-      description: Get a list of available metadata agents.
+      description: |-
+        Get a list of available metadata agents.
+
+        For an agent with several languages, the server repeats the `Language` key in one JSON object. Parsers that insist on unique keys, such as the ones in the generated SDKs, report an error instead of losing languages. The XML response has every language.
       security:
         - token:
             - admin
@@ -15815,70 +15814,20 @@ paths:
                               type: string
                               example: Plex User
                             allowCameraUpload:
-                              allOf:
-                                - description: Indicates if the user is allowed to upload from a camera.
-                                - type: integer
-                                  format: int32
-                                  enum:
-                                    - 0
-                                    - 1
-                                  default: 0
-                                  example: 1
-                                  x-speakeasy-enums:
-                                    - DISABLE
-                                    - ENABLE
+                              $ref: "#/components/schemas/BoolInt"
+                              description: Indicates if the user is allowed to upload from a camera.
                             allowChannels:
-                              allOf:
-                                - description: Indicates if the user has access to channels.
-                                - type: integer
-                                  format: int32
-                                  enum:
-                                    - 0
-                                    - 1
-                                  default: 0
-                                  example: 1
-                                  x-speakeasy-enums:
-                                    - DISABLE
-                                    - ENABLE
+                              $ref: "#/components/schemas/BoolInt"
+                              description: Indicates if the user has access to channels.
                             allowSubtitleAdmin:
-                              allOf:
-                                - description: Indicates if the user can manage subtitles.
-                                - type: integer
-                                  format: int32
-                                  enum:
-                                    - 0
-                                    - 1
-                                  default: 0
-                                  example: 1
-                                  x-speakeasy-enums:
-                                    - DISABLE
-                                    - ENABLE
+                              $ref: "#/components/schemas/BoolInt"
+                              description: Indicates if the user can manage subtitles.
                             allowSync:
-                              allOf:
-                                - description: Indicates if the user is allowed to sync media.
-                                - type: integer
-                                  format: int32
-                                  enum:
-                                    - 0
-                                    - 1
-                                  default: 0
-                                  example: 1
-                                  x-speakeasy-enums:
-                                    - DISABLE
-                                    - ENABLE
+                              $ref: "#/components/schemas/BoolInt"
+                              description: Indicates if the user is allowed to sync media.
                             allowTuners:
-                              allOf:
-                                - description: Indicates if the user is allowed to use tuners.
-                                - type: integer
-                                  format: int32
-                                  enum:
-                                    - 0
-                                    - 1
-                                  default: 0
-                                  example: 1
-                                  x-speakeasy-enums:
-                                    - DISABLE
-                                    - ENABLE
+                              $ref: "#/components/schemas/BoolInt"
+                              description: Indicates if the user is allowed to use tuners.
                             email:
                               description: User's email address.
                               type: string
@@ -15912,35 +15861,15 @@ paths:
                               type: string
                               example: ''
                             home:
-                              allOf:
-                                - description: Indicates if the user is part of a home group.
-                                - type: integer
-                                  format: int32
-                                  enum:
-                                    - 0
-                                    - 1
-                                  default: 0
-                                  example: 1
-                                  x-speakeasy-enums:
-                                    - DISABLE
-                                    - ENABLE
+                              $ref: "#/components/schemas/BoolInt"
+                              description: Indicates if the user is part of a home group.
                             id:
                               description: User's unique ID.
                               type: integer
                               example: 22526914
                             protected:
-                              allOf:
-                                - description: Indicates whether the account is protected.
-                                - type: integer
-                                  format: int32
-                                  enum:
-                                    - 0
-                                    - 1
-                                  default: 0
-                                  example: 1
-                                  x-speakeasy-enums:
-                                    - DISABLE
-                                    - ENABLE
+                              $ref: "#/components/schemas/BoolInt"
+                              description: Indicates whether the account is protected.
                             recommendationsPlaylistId:
                               description: ID of the user's recommendation playlist.
                               type:
@@ -15948,18 +15877,8 @@ paths:
                                 - string
                               example: ''
                             restricted:
-                              allOf:
-                                - description: Indicates if the user has restricted access.
-                                - type: integer
-                                  format: int32
-                                  enum:
-                                    - 0
-                                    - 1
-                                  default: 0
-                                  example: 1
-                                  x-speakeasy-enums:
-                                    - DISABLE
-                                    - ENABLE
+                              $ref: "#/components/schemas/BoolInt"
+                              description: Indicates if the user has restricted access.
                             Server:
                               description: List of servers owned by the user.
                               type: array
@@ -15967,18 +15886,8 @@ paths:
                                 type: object
                                 properties:
                                   allLibraries:
-                                    allOf:
-                                      - description: Indicates if the user has access to all libraries.
-                                      - type: integer
-                                        format: int32
-                                        enum:
-                                          - 0
-                                          - 1
-                                        default: 0
-                                        example: 1
-                                        x-speakeasy-enums:
-                                          - DISABLE
-                                          - ENABLE
+                                    $ref: "#/components/schemas/BoolInt"
+                                    description: Indicates if the user has access to all libraries.
                                   id:
                                     description: Unique ID of the server of the connected user
                                     type: integer
@@ -15998,31 +15907,11 @@ paths:
                                     type: integer
                                     example: 16
                                   owned:
-                                    allOf:
-                                      - description: Indicates if the user owns the server.
-                                      - type: integer
-                                        format: int32
-                                        enum:
-                                          - 0
-                                          - 1
-                                        default: 0
-                                        example: 1
-                                        x-speakeasy-enums:
-                                          - DISABLE
-                                          - ENABLE
+                                    $ref: "#/components/schemas/BoolInt"
+                                    description: Indicates if the user owns the server.
                                   pending:
-                                    allOf:
-                                      - description: Indicates if the server is pending approval.
-                                      - type: integer
-                                        format: int32
-                                        enum:
-                                          - 0
-                                          - 1
-                                        default: 0
-                                        example: 1
-                                        x-speakeasy-enums:
-                                          - DISABLE
-                                          - ENABLE
+                                    $ref: "#/components/schemas/BoolInt"
+                                    description: Indicates if the server is pending approval.
                                   serverId:
                                     description: ID of the actual Plex server.
                                     type: integer
@@ -16294,6 +16183,7 @@ paths:
               verificationCode: '123456'
             schema:
               type: object
+              additionalProperties: false
               properties:
                 login:
                   type: string
@@ -19785,6 +19675,7 @@ paths:
               file: example
             schema:
               type: object
+              additionalProperties: false
               properties:
                 file:
                   type: string
@@ -20953,6 +20844,7 @@ paths:
               file: example
             schema:
               type: object
+              additionalProperties: false
               properties:
                 file:
                   type: string
@@ -22700,6 +22592,7 @@ paths:
           description: The attributes to assign to this marker
           in: query
           style: deepObject
+          explode: true
           schema:
             type: object
           example:
@@ -25132,6 +25025,7 @@ paths:
           description: The preferences for this section
           in: query
           style: deepObject
+          explode: true
           schema:
             type: object
           example:
@@ -28147,10 +28041,10 @@ paths:
           explode: false
           schema:
             type: array
+            minItems: 50
+            maxItems: 50
             items:
               type: integer
-              minimum: 50
-              maximum: 50
         - name: limit
           description: The limit of the number of items to fetch; defaults to 50
           in: query
@@ -33153,6 +33047,7 @@ paths:
           description: The mapping of changes, passed as a map of device channel to lineup VCN.
           in: query
           style: deepObject
+          explode: true
           schema:
             type: object
           example:
@@ -33162,6 +33057,7 @@ paths:
           description: The mapping of changes, passed as a map of device channel to lineup key.
           in: query
           style: deepObject
+          explode: true
           schema:
             type: object
           example:
@@ -34067,6 +33963,7 @@ paths:
           description: The preference key to retrieve or set
           in: query
           style: deepObject
+          explode: true
           schema:
             type: object
           example:
@@ -34855,8 +34752,7 @@ paths:
       tags:
         - Authentication
       description: Poll the PIN status. Returns authToken when the user has linked the device.
-      security:
-        - clientIdentifier: []
+      security: []
       servers:
         - url: https://plex.tv/api/v2
       parameters:
@@ -36387,7 +36283,6 @@ paths:
       summary: Start A Transcoding Session
       tags:
         - Transcoder
-      x-speakeasy-usage-example: true
       description: Starts the transcoder and returns the corresponding streaming resource document.
       parameters:
         - $ref: "#/components/parameters/accepts"
@@ -38483,6 +38378,7 @@ paths:
           description: The attributes to assign to this marker
           in: query
           style: deepObject
+          explode: true
           schema:
             type: object
           example:
@@ -39946,55 +39842,63 @@ paths:
           required: true
           schema:
             type: integer
-        - name: Item
-          description: |-
-            Note: OpenAPI cannot properly render this query parameter example ([See GHI](https://github.com/OAI/OpenAPI-Specification/issues/1706)).  It should be rendered as:
-
-            Item[type]=42&Item[title]=Jack-Jack Attack&Item[target]=&Item[targetTagID]=1&Item[locationID]=-1&Item[Location][uri]=library://82503060-0d68-4603-b594-8b071d54819e/item//library/metadata/146&Item[Policy][scope]=all&Item[Policy][value]=&Item[Policy][unwatched]=0
+        - name: Item[title]
+          description: The title of the generator
           in: query
-          style: deepObject
-          explode: true
           schema:
-            type: object
-            properties:
-              title:
-                type: string
-              type:
-                type: integer
-              Location:
-                type: object
-                properties:
-                  uri:
-                    type: string
-              locationID:
-                type: integer
-              Policy:
-                type: object
-                properties:
-                  scope:
-                    type: string
-                    enum:
-                      - all
-                      - count
-                  unwatched:
-                    $ref: "#/components/schemas/BoolInt"
-                  value:
-                    type: integer
-              target:
-                type: string
-              targetTagID:
-                type: integer
-          example:
-            Location:
-              uri: library://82503060-0d68-4603-b594-8b071d54819e/item/%2Flibrary%2Fmetadata%2F146
-            locationID: -1
-            Policy:
-              scope: all
-              unwatched: 0
-            target: ''
-            targetTagID: 1
-            title: Jack-Jack Attack
-            type: 42
+            type: string
+          example: Jack-Jack Attack
+        - name: Item[type]
+          description: The type of the generator
+          in: query
+          schema:
+            type: integer
+          example: 42
+        - name: Item[target]
+          description: The target of the generator
+          in: query
+          schema:
+            type: string
+          example: ''
+        - name: Item[targetTagID]
+          description: The tag ID of the target
+          in: query
+          schema:
+            type: integer
+          example: 1
+        - name: Item[locationID]
+          description: The ID of the location, or -1 for none
+          in: query
+          schema:
+            type: integer
+          example: -1
+        - name: Item[Location][uri]
+          description: The URI of the content the generator reads
+          in: query
+          schema:
+            type: string
+          example: library://82503060-0d68-4603-b594-8b071d54819e/item/%2Flibrary%2Fmetadata%2F146
+        - name: Item[Policy][scope]
+          description: Whether the generator keeps all items or a limited number
+          in: query
+          schema:
+            type: string
+            enum:
+              - all
+              - count
+          example: all
+        - name: Item[Policy][value]
+          description: The number of items to keep when the scope is `count`
+          in: query
+          schema:
+            type: integer
+          example: 5
+        - name: Item[Policy][unwatched]
+          description: Whether to include only unwatched items
+          in: query
+          schema:
+            $ref: "#/components/schemas/BoolInt"
+          example: 0
       responses:
         '200':
           $ref: "#/components/responses/slash-post-responses-200"
@@ -41089,13 +40993,6 @@ paths:
                 type: string
 components:
   securitySchemes:
-    clientIdentifier:
-      name: X-Plex-Client-Identifier
-      description: |-
-        An opaque identifier unique to the client. Required for OAuth PIN flows
-        and JWT device registration endpoints.
-      type: apiKey
-      in: header
     token:
       name: X-Plex-Token
       description: |-
@@ -43528,30 +43425,6 @@ components:
         uuid:
           description: The uuid of this lineup
           type: string
-    LogMessageRequest:
-      type: object
-      example:
-        level: DEBUG
-        message: string value
-        source: string value
-      properties:
-        level:
-          description: Log level (DEBUG, INFO, WARN, ERROR)
-          type: string
-          enum:
-            - DEBUG
-            - INFO
-            - WARN
-            - ERROR
-          example: INFO
-        message:
-          description: The log message content
-          type: string
-          example: Server started successfully
-        source:
-          description: Source of the log message
-          type: string
-          example: PlexMediaServer
     LogSentNotification:
       description: A line written to the server log
       type: object
@@ -46094,6 +45967,9 @@ components:
           properties:
             title:
               type: string
+            default:
+              description: Whether this is the agent's default language. Left out for the others.
+              type: boolean
             code:
               type: string
         MediaType:
@@ -46313,9 +46189,8 @@ components:
           type: integer
           example: 1704067200
         lastViewedAt:
-          allOf:
-            - $ref: "#/components/schemas/PlexDateTime"
-            - description: When a user has watched or listened to an item, this contains a timestamp (epoch seconds) for that last consumption time.
+          $ref: "#/components/schemas/PlexDateTime"
+          description: When a user has watched or listened to an item, this contains a timestamp (epoch seconds) for that last consumption time.
         leafCount:
           description: For shows and seasons, contains the number of total episodes.
           type: integer
@@ -48845,26 +48720,25 @@ components:
           example: '1'
           pattern: ^[0-9]+$
         streamType:
-          allOf:
-            - type: integer
-              format: int32
-              enum:
-                - 1
-                - 2
-                - 3
-                - 4
-              example: 1
-              x-speakeasy-enums:
-                - VIDEO
-                - AUDIO
-                - SUBTITLE
-                - LYRICS
-            - description: |-
-                Stream type:
-                  - VIDEO = 1 (Video stream)
-                  - AUDIO = 2 (Audio stream)
-                  - SUBTITLE = 3 (Subtitle stream)
-                  - LYRICS = 4 (Lyrics stream)
+          description: |-
+            Stream type:
+              - VIDEO = 1 (Video stream)
+              - AUDIO = 2 (Audio stream)
+              - SUBTITLE = 3 (Subtitle stream)
+              - LYRICS = 4 (Lyrics stream)
+          type: integer
+          format: int32
+          enum:
+            - 1
+            - 2
+            - 3
+            - 4
+          example: 1
+          x-speakeasy-enums:
+            - VIDEO
+            - AUDIO
+            - SUBTITLE
+            - LYRICS
         threshold:
           description: Loudness gating threshold, sent as a numeric string.
           type: string
@@ -49905,37 +49779,35 @@ components:
           default: true
           example: true
         autoSelectSubtitle:
-          allOf:
-            - type: integer
-              format: int32
-              enum:
-                - 0
-                - 1
-                - 2
-              default: 0
-              example: 1
-              x-speakeasy-enums:
-                - MANUALLY_SELECTED
-                - SHOWN_WITH_FOREIGN_AUDIO
-                - ALWAYS_ENABLED
-            - description: The auto-select subtitle mode (0 = Manually selected, 1 = Shown with foreign audio, 2 = Always enabled)
+          description: The auto-select subtitle mode (0 = Manually selected, 1 = Shown with foreign audio, 2 = Always enabled)
+          type: integer
+          format: int32
+          enum:
+            - 0
+            - 1
+            - 2
+          default: 0
+          example: 1
+          x-speakeasy-enums:
+            - MANUALLY_SELECTED
+            - SHOWN_WITH_FOREIGN_AUDIO
+            - ALWAYS_ENABLED
         defaultAudioAccessibility:
-          allOf:
-            - type: integer
-              format: int32
-              enum:
-                - 0
-                - 1
-                - 2
-                - 3
-              default: 0
-              example: 0
-              x-speakeasy-enums:
-                - PREFER_NON_ACCESSIBILITY
-                - PREFER_ACCESSIBILITY
-                - ONLY_ACCESSIBILITY
-                - ONLY_NON_ACCESSIBILITY
-            - description: The audio accessibility mode (0 = Prefer non-accessibility audio, 1 = Prefer accessibility audio, 2 = Only show accessibility audio, 3 = Only show non-accessibility audio)
+          description: The audio accessibility mode (0 = Prefer non-accessibility audio, 1 = Prefer accessibility audio, 2 = Only show accessibility audio, 3 = Only show non-accessibility audio)
+          type: integer
+          format: int32
+          enum:
+            - 0
+            - 1
+            - 2
+            - 3
+          default: 0
+          example: 0
+          x-speakeasy-enums:
+            - PREFER_NON_ACCESSIBILITY
+            - PREFER_ACCESSIBILITY
+            - ONLY_ACCESSIBILITY
+            - ONLY_NON_ACCESSIBILITY
         defaultAudioLanguage:
           description: The preferred audio language for the account
           type:
@@ -49951,39 +49823,37 @@ components:
           items:
             type: string
         defaultSubtitleAccessibility:
-          allOf:
-            - type: integer
-              format: int32
-              enum:
-                - 0
-                - 1
-                - 2
-                - 3
-              default: 0
-              example: 1
-              x-speakeasy-enums:
-                - PREFER_NON_SDH
-                - PREFER_SDH
-                - ONLY_SDH
-                - ONLY_NON_SDH
-            - description: The subtitles for the deaf or hard-of-hearing (SDH) searches mode (0 = Prefer non-SDH subtitles, 1 = Prefer SDH subtitles, 2 = Only show SDH subtitles, 3 = Only show non-SDH subtitles)
+          description: The subtitles for the deaf or hard-of-hearing (SDH) searches mode (0 = Prefer non-SDH subtitles, 1 = Prefer SDH subtitles, 2 = Only show SDH subtitles, 3 = Only show non-SDH subtitles)
+          type: integer
+          format: int32
+          enum:
+            - 0
+            - 1
+            - 2
+            - 3
+          default: 0
+          example: 1
+          x-speakeasy-enums:
+            - PREFER_NON_SDH
+            - PREFER_SDH
+            - ONLY_SDH
+            - ONLY_NON_SDH
         defaultSubtitleForced:
-          allOf:
-            - type: integer
-              format: int32
-              enum:
-                - 0
-                - 1
-                - 2
-                - 3
-              default: 0
-              example: 1
-              x-speakeasy-enums:
-                - PREFER_NON_FORCED
-                - PREFER_FORCED
-                - ONLY_FORCED
-                - ONLY_NON_FORCED
-            - description: The forced subtitles searches mode (0 = Prefer non-forced subtitles, 1 = Prefer forced subtitles, 2 = Only show forced subtitles, 3 = Only show non-forced subtitles)
+          description: The forced subtitles searches mode (0 = Prefer non-forced subtitles, 1 = Prefer forced subtitles, 2 = Only show forced subtitles, 3 = Only show non-forced subtitles)
+          type: integer
+          format: int32
+          enum:
+            - 0
+            - 1
+            - 2
+            - 3
+          default: 0
+          example: 1
+          x-speakeasy-enums:
+            - PREFER_NON_FORCED
+            - PREFER_FORCED
+            - ONLY_FORCED
+            - ONLY_NON_FORCED
         defaultSubtitleLanguage:
           description: The preferred subtitle language for the account
           type:
@@ -50007,39 +49877,37 @@ components:
           items:
             type: string
         mediaReviewsVisibility:
-          allOf:
-            - type: integer
-              format: int32
-              enum:
-                - 0
-                - 1
-                - 2
-                - 3
-              default: 0
-              example: 1
-              x-speakeasy-enums:
-                - NO_ONE
-                - CRITICS_ONLY
-                - PLEX_USERS_ONLY
-                - PLEX_USERS_AND_CRITICS
-            - description: Whether or not the account has media reviews visibility enabled
+          description: Whether or not the account has media reviews visibility enabled
+          type: integer
+          format: int32
+          enum:
+            - 0
+            - 1
+            - 2
+            - 3
+          default: 0
+          example: 1
+          x-speakeasy-enums:
+            - NO_ONE
+            - CRITICS_ONLY
+            - PLEX_USERS_ONLY
+            - PLEX_USERS_AND_CRITICS
         watchedIndicator:
-          allOf:
-            - type: integer
-              format: int32
-              enum:
-                - 0
-                - 1
-                - 2
-                - 3
-              default: 0
-              example: 1
-              x-speakeasy-enums:
-                - NONE
-                - MOVIES_AND_TV_SHOWS
-                - MOVIES
-                - TV_SHOWS
-            - description: Whether or not media watched indicators are enabled (little orange dot on media)
+          description: Whether or not media watched indicators are enabled (little orange dot on media)
+          type: integer
+          format: int32
+          enum:
+            - 0
+            - 1
+            - 2
+            - 3
+          default: 0
+          example: 1
+          x-speakeasy-enums:
+            - NONE
+            - MOVIES_AND_TV_SHOWS
+            - MOVIES
+            - TV_SHOWS
       required:
         - autoSelectAudio
         - defaultAudioLanguage

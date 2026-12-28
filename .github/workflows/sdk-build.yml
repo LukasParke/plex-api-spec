@@ -1,0 +1,86 @@
+name: SDK Build
+
+# Generates all twelve SDKs from the spec, then builds each one and runs its
+# examples, so a spec change that breaks an SDK fails here and not after a
+# release. Nothing is published. Run the same thing locally with `npm run sdk`.
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "plex-api-spec.yaml"
+      - "overlays/**"
+      - "sdk/**"
+      - ".github/actions/**"
+      - ".github/workflows/sdk-build.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    name: Generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-suspect
+      - run: sdk/build.sh --generate-only
+      # One archive: uploading thousands of small files is slow.
+      - run: tar -czf sdks.tar.gz -C out sdks
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sdks
+          path: sdks.tar.gz
+          retention-days: 7
+
+  build:
+    name: Build (${{ matrix.language }})
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [typescript, python, go, java, csharp, ruby, php, rust, dart, cpp, kotlin, swift]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdks
+      - run: mkdir -p out && tar -xzf sdks.tar.gz -C out
+      - name: Build and run the examples
+        env:
+          LANGUAGE: ${{ matrix.language }}
+        run: sdk/build.sh --build-only "$LANGUAGE"
+      - name: Upload the whole build log
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: log-${{ matrix.language }}
+          path: out/logs
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # One name to require in branch protection, whatever the matrix contains.
+  sdks:
+    name: SDKs build
+    if: always()
+    needs: [generate, build]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - env:
+          RESULT: ${{ needs.build.result }}
+        run: test "$RESULT" = success

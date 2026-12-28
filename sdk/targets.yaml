@@ -1,0 +1,103 @@
+# The SDKs generated from this spec. Generate and build them with `npm run sdk`.
+#
+# `spec` is the file sdk/build.sh writes: plex-api-spec.yaml with
+# overlays/suspect.overlay.yaml applied. A package version changes when that SDK
+# is released, not when the spec changes.
+spec: ../out/plex-api-spec.yaml
+owner: plex-api-spec
+# Binary bodies are written the OpenAPI 3.0 way (`format: binary`) for Speakeasy.
+compatibility_profiles: [legacy-binary-string-v1]
+# Without an explicit token, a client reads this environment variable.
+credential_env:
+  version: v1
+  schemes: {token: PLEX_TOKEN}
+# Every client gives up after 30 seconds and repeats a call that a dropped
+# connection or a busy server cost, when a repeat cannot do harm.
+sdk_defaults:
+  version: v1
+  retries:
+    max: 2
+    operations:
+      # PUT requests that do more when they arrive twice: they count another
+      # play, add the items again, or fail on what the first one already did.
+      markPlayed: false
+      addPlaylistItems: false
+      addToPlayQueue: false
+      shuffle: false
+      mergeItems: false
+      splitItem: false
+      linkOAuthPin: false
+      acceptInvite: false
+      applyUpdates: false
+      writeMessage: false
+  # Who is calling. Plex wants these with nearly every request and shows them in
+  # its list of devices, so an app sets them once.
+  client_parameters:
+    client_identifier: X-Plex-Client-Identifier
+    product: X-Plex-Product
+    version: X-Plex-Version
+    platform: X-Plex-Platform
+    platform_version: X-Plex-Platform-Version
+    device: X-Plex-Device
+    model: X-Plex-Model
+    device_vendor: X-Plex-Device-Vendor
+    device_name: X-Plex-Device-Name
+    marketplace: X-Plex-Marketplace
+# What the package registries show.
+publication:
+  description: Client for the Plex Media Server API
+  license: MIT
+  authors: [Luke Parke]
+  keywords: [plex, media-server, api]
+  # An SDK without a public repository of its own links to this spec.
+  repository: https://github.com/LukasParke/plex-api-spec
+  repositories:
+    typescript-http: https://github.com/LukasParke/plexjs
+    python-http: https://github.com/LukasParke/plexpy
+    go-http: https://github.com/LukasParke/plexgo
+    java-http: https://github.com/LukasParke/plexjava
+    csharp-http: https://github.com/LukasParke/plexcsharp
+    ruby-http: https://github.com/LukasParke/plexruby
+    php-http: https://github.com/LukasParke/plexphp
+targets:
+  - backend: typescript-http
+    package_name: "@parke.dev/plexjs"
+    package_version: 0.47.0
+  - backend: python-http
+    package_name: "plex-api-client"
+    package_version: 0.37.0
+    import_name: plex_api_client
+  - backend: go-http
+    package_name: "github.com/LukasParke/plexgo"
+    package_version: 0.31.0
+  - backend: java-http
+    package_name: "dev.plexapi:plexapi"
+    package_version: 0.26.0
+    import_name: dev.plexapi.sdk
+  - backend: csharp-http
+    package_name: "LukeHagar.PlexAPI.SDK"
+    package_version: 0.23.0
+    import_name: LukeHagar.PlexAPI.SDK
+  - backend: ruby-http
+    package_name: "plex_ruby_sdk"
+    package_version: 0.18.0
+    import_name: PlexRubySDK
+  - backend: php-http
+    package_name: "lukehagar/plex-api"
+    package_version: 0.15.0
+    import_name: LukeHagar\Plex_API
+  - backend: rust-http
+    package_name: "plex-api"
+    package_version: 0.2.0
+  - backend: dart-http
+    package_name: "plexdart"
+    package_version: 0.2.0
+  - backend: cpp-http
+    package_name: "plexcpp"
+    package_version: 0.2.0
+  - backend: kotlin-http
+    package_name: "dev.parke.plexkt:plexkt"
+    package_version: 0.1.0
+  - backend: swift-http
+    package_name: "PlexSwift"
+    package_version: 0.1.0
