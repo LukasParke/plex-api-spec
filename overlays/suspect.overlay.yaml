@@ -48,3 +48,9 @@ actions:
   - target: $.servers[0]
     description: List plex.direct last
     remove: true
+
+  # Nothing reads a header called `accepts`: the real one is Accept, and the
+  # client sends it by itself. The Speakeasy SDKs have it as an option.
+  - target: $.paths[*][*].parameters[?@['$ref'] == '#/components/parameters/accepts']
+    description: Leave content negotiation to the client
+    remove: true

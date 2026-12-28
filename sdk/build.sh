@@ -49,7 +49,7 @@ install_cmake() {
 recipe() {
   case "$1" in
   typescript) image=$NODE run='npm ci --no-audit --no-fund && npm run build && node dist/examples/validated.js' ;;
-  python) image=$PYTHON run='pip install --quiet --root-user-action=ignore . mypy && python examples/validated.py && mypy --strict examples/quickstart.py' ;;
+  python) image=$PYTHON run='pip install --quiet --root-user-action=ignore . mypy==2.5.0 && python examples/validated.py && mypy --strict examples/quickstart.py' ;;
   go) image=$GO run='go build ./... && go vet . && go run ./examples/validated' ;;
   java | kotlin) image=$MAVEN run='mvn -q -B --no-transfer-progress package' ;;
   csharp) image=$DOTNET run='dotnet run --project examples/Examples.csproj -v q' ;;
