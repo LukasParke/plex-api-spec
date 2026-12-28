@@ -30,6 +30,22 @@ DART=docker.io/library/dart:stable@sha256:c2fab5fa611722bc911f4efb2f9d10d2460cd9
 SWIFT=docker.io/library/swift:6.2@sha256:0c3cb5ee1d26d362bed002529027e9eda5389bd67319a2bb0734ede78be6e122
 GCC=docker.io/library/gcc:15@sha256:3a120d6c620cdd4d7d7a1e431383f78b33ceba3750b181343309219504f12bab
 
+# The GCC image has no CMake.
+CMAKE=cmake-4.5.2-linux
+install_cmake() {
+  arch=$(uname -m)
+  case $arch in
+  x86_64) sum=0a00a79ae6bf9f829d9b88a9b1a770db7a5d6fc188cc18cdec698916ec9c257a ;;
+  aarch64) sum=293b43e1be5c99147cdbe5eac3b217991df9da70657f45f04bf017d809faf553 ;;
+  esac
+  if [ ! -x "/root/$CMAKE-$arch/bin/cmake" ]; then
+    curl -fsSL "https://github.com/Kitware/CMake/releases/download/v4.5.2/$CMAKE-$arch.tar.gz" -o /tmp/cmake.tar.gz
+    echo "$sum  /tmp/cmake.tar.gz" | sha256sum -c -
+    tar -xzf /tmp/cmake.tar.gz -C /root
+  fi
+  PATH="/root/$CMAKE-$arch/bin:$PATH"
+}
+
 recipe() {
   case "$1" in
   typescript) image=$NODE run='npm ci --no-audit --no-fund && npm run build && node dist/examples/validated.js' ;;
@@ -41,7 +57,7 @@ recipe() {
   php) image=$COMPOSER run='composer install -q --no-interaction && php examples/codecs.php' ;;
   rust) image=$RUST run='cargo build -q --all-features --examples && cargo run -q --all-features --example validated' ;;
   dart) image=$DART run='dart pub get && dart analyze lib && dart run example/source_examples.dart' ;;
-  cpp) image=$GCC run='apt-get -qq update && apt-get -qq install -y --no-install-recommends cmake >/dev/null && cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j "$JOBS" && ctest --test-dir build --output-on-failure' ;;
+  cpp) image=$GCC run="CMAKE=$CMAKE; $(declare -f install_cmake); install_cmake"'; cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j "$JOBS" && ctest --test-dir build --output-on-failure' ;;
   swift) image=$SWIFT run='swift build --build-tests && swift test --skip-build' ;;
   *) echo "Unknown language: $1. Choose from: ${ALL[*]}" >&2; exit 2 ;;
   esac
