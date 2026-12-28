@@ -59,9 +59,14 @@ export function nextVersion(current, change, floor) {
       : change === "minor" && major > 0
         ? [major, minor + 1, 0]
         : [major, minor, patch + 1];
-  const least = numbers(floor);
-  const at = next.findIndex((number, index) => number !== least[index]);
-  return (at >= 0 && next[at] < least[at] ? least : next).join(".");
+  return higher(floor, next.join(".")) ? floor : next.join(".");
+}
+
+/** Whether `version` is higher than `other`. */
+export function higher(version, other) {
+  const [a, b] = [numbers(version), numbers(other)];
+  const at = a.findIndex((number, index) => number !== b[index]);
+  return at >= 0 && a[at] > b[at];
 }
 
 /** The migrations that `suspect release plan` lists, for a reader in a hurry. */
@@ -90,6 +95,20 @@ export function changelog(before, version, entry) {
     `## ${version}\n\n${entry.trim()}\n`,
     ...releases.map((release) => `${release}\n`),
   ].join("\n");
+}
+
+/**
+ * The configuration for one SDK. It has its own copy of the target, because
+ * the version in it changes before the SDK is generated.
+ */
+export function session(config, backend, spec, version) {
+  const targets = config.targets
+    .filter((one) => one.backend === backend)
+    .map((one) => ({
+      ...one,
+      package_version: version ?? one.package_version,
+    }));
+  return { ...config, spec, targets };
 }
 
 /** Replace what is generated in `repository` with `generated`. */
@@ -128,15 +147,8 @@ function main([language, checkout]) {
   const work = join(ROOT, "out/update");
   rmSync(work, { recursive: true, force: true });
   mkdirSync(join(work, "before"), { recursive: true });
-  const session = (config, spec) => ({
-    ...config,
-    spec,
-    targets: config.targets.filter((one) => one.backend === backend),
-  });
-
   const generate = (version) => {
-    const config = session(targets, "plex-api-spec.yaml");
-    config.targets[0].package_version = version;
+    const config = session(targets, backend, "plex-api-spec.yaml", version);
     writeFileSync(join(ROOT, "out/targets.yaml"), stringify(config));
     run("sdk/build.sh", ["--generate-only"], {
       env: { ...process.env, TARGETS: "out/targets.yaml" },
@@ -169,7 +181,8 @@ function main([language, checkout]) {
   // Forced: an ignore rule of the repository must not hide a generated file.
   writeFileSync(recordFile, `${JSON.stringify(last ?? now, null, 2)}\n`);
   git("add", "--all", "--force");
-  if (last && !git("diff", "--cached", "--name-only").trim()) {
+  const raised = last && higher(target.package_version, last.version);
+  if (last && !raised && !git("diff", "--cached", "--name-only").trim()) {
     console.log(`${target.package_name} ${now.version} is up to date.`);
     return;
   }
@@ -192,7 +205,7 @@ function main([language, checkout]) {
       ]);
       writeFileSync(
         join(work, "before/targets.yaml"),
-        stringify(session(parse(at("sdk/targets.yaml")), "spec.yaml")),
+        stringify(session(parse(at("sdk/targets.yaml")), backend, "spec.yaml")),
       );
       const plan = JSON.parse(
         run(suspect, [

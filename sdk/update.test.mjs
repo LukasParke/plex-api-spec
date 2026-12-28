@@ -3,7 +3,14 @@ import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { changelog, migrations, nextVersion, replace } from "./update.mjs";
+import {
+  changelog,
+  higher,
+  migrations,
+  nextVersion,
+  replace,
+  session,
+} from "./update.mjs";
 
 test("a version says whether existing code still works", () => {
   for (const [current, change, floor, next] of [
@@ -23,6 +30,28 @@ test("a version says whether existing code still works", () => {
     () => nextVersion("1.2", "patch", "1.0.0"),
     /1\.2 is not a version/,
   );
+});
+
+test("generating a version leaves the configured one alone", () => {
+  const config = {
+    spec: "a.yaml",
+    targets: [
+      { backend: "go-http", package_version: "0.31.0" },
+      { backend: "python-http", package_version: "0.40.0" },
+    ],
+  };
+  const generated = session(config, "python-http", "b.yaml", "0.37.0");
+  assert.equal(generated.spec, "b.yaml");
+  assert.deepEqual(generated.targets, [
+    { backend: "python-http", package_version: "0.37.0" },
+  ]);
+  // So a version raised by hand is still there, and counts as a change.
+  const { package_version } = config.targets[1];
+  assert.equal(package_version, "0.40.0");
+  assert.equal(higher(package_version, "0.37.0"), true);
+  assert.equal(nextVersion("0.37.0", "patch", package_version), "0.40.0");
+  assert.equal(higher("0.37.0", "0.37.0"), false);
+  assert.equal(higher("0.9.0", "0.10.0"), false);
 });
 
 test("renames are listed once and without the boilerplate", () => {
