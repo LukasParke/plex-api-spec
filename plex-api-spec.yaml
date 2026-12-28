@@ -45967,11 +45967,11 @@ components:
           properties:
             title:
               type: string
-            code:
-              type: string
             default:
               description: Whether this is the agent's default language. Left out for the others.
               type: boolean
+            code:
+              type: string
         MediaType:
           description: |-
             A media type the agent handles.
