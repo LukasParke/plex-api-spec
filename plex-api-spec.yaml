@@ -15076,7 +15076,10 @@ paths:
       summary: Get Metadata Agents
       tags:
         - General
-      description: Get a list of available metadata agents.
+      description: |-
+        Get a list of available metadata agents.
+
+        For an agent with several languages, the server repeats the `Language` key in one JSON object. Parsers that insist on unique keys, such as the ones in the generated SDKs, report an error instead of losing languages. The XML response has every language.
       security:
         - token:
             - admin
@@ -45966,6 +45969,9 @@ components:
               type: string
             code:
               type: string
+            default:
+              description: Whether this is the agent's default language. Left out for the others.
+              type: boolean
         MediaType:
           description: |-
             A media type the agent handles.

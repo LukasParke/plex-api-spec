@@ -4,7 +4,7 @@ inputs:
   revision:
     description: Commit of LukasParke/suspect to build. Pinned; bump deliberately.
     required: false
-    default: cf0a9835f6da43b21cf0227a18378c2e0b617b8e
+    default: 445de7fad3345c437bdf673c548dbb04050bde56
 
 runs:
   using: composite
