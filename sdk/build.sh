@@ -16,6 +16,8 @@ cd "$(dirname "$0")/.."
 ALL=(typescript python go java csharp ruby php rust dart cpp kotlin swift)
 SUSPECT="${SUSPECT:-suspect}"
 SPEC=out/plex-api-spec.yaml
+# sdk/update.mjs sets its own, for one SDK with its next version.
+TARGETS="${TARGETS:-sdk/targets.yaml}"
 
 # Toolchains, pinned by digest.
 NODE=docker.io/library/node:24@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f
@@ -91,7 +93,7 @@ if [ -n "$generate" ]; then
   "$SUSPECT" overlay apply overlays/suspect.overlay.yaml plex-api-spec.yaml -o "$SPEC"
   # Start clean: builds leave files in here that aren't part of an SDK.
   rm -rf out/sdks
-  "$SUSPECT" gen session --config sdk/targets.yaml --output out/sdks
+  "$SUSPECT" gen session --config "$TARGETS" --output out/sdks
   # Registries want the licence inside each package.
   for sdk in out/sdks/*/; do cp LICENSE "$sdk"; done
   (cd out/sdks && du -sm -- * | awk '{ printf "  %-12s %s MB\n", $2, $1 }')

@@ -61,11 +61,26 @@ If a build fails, the end of its log is printed. The whole log is in `out/logs`.
 
 `sdk/targets.yaml` sets what isn't in the spec:
 
-- `package_name` and `package_version` of each SDK. Raise a version when you release that SDK, not when the spec changes.
+- `package_name` of each SDK, and the lowest `package_version` its next release may have. Raise it only to choose a version by hand.
 - `credential_env`: the environment variable a client reads when no token is passed (`PLEX_TOKEN`).
 - `publication`: the description, licence and repository that npm, PyPI and the other registries show.
 
 An SDK should show what the API really does, so fix a wrong type in `plex-api-spec.yaml`. The overlay is only for what OpenAPI 3.1 or Speakeasy can't express.
+
+## How an SDK gets released
+
+Nobody edits an SDK or picks its version by hand. Each SDK's repository runs an **Update** workflow every night, which calls `update-sdk.yml` here:
+
+1. It generates the SDK from the spec on `main`. If nothing changed, it stops.
+2. `suspect release plan` compares the package with the last release. A renamed method is a breaking change even if the API stayed the same.
+3. It writes the next version and the changelog, builds the package and runs its examples.
+4. It opens a pull request in the SDK's repository. Merging it publishes the package.
+
+`.sdk.json` in that repository records which spec and which `suspect` the release was made from. To see what a release would contain, run the same step on a checkout. It changes files there, but commits nothing:
+
+```bash
+npm run sdk:update -- python ../plexpy
+```
 
 ## What CI runs
 
@@ -74,6 +89,7 @@ An SDK should show what the API really does, so fix a wrong type in `plex-api-sp
 | `validate.yml` | Every pull request | Formatting, OpenAPI lint (Redocly, Speakeasy, Vacuum) and Arazzo lint |
 | `contract-test.yml` | Pull requests that change the spec or the tests | `npm test` |
 | `sdk-build.yml` | Pull requests that change the spec, the overlay or `sdk/` | `npm run sdk`, one job per language. Nothing is published |
+| `update-sdk.yml` | Called by the SDK repositories, every night | Generates and builds the next version of one SDK and opens a pull request there |
 | `server-drift.yml` | Every night | `npm test` against the newest Plex Media Server. Opens one `spec-drift` issue when Plex changes something, and closes it when the spec matches again |
 | `sdk_generation.yaml` | When the spec changes on `main` | Bundles the spec for Speakeasy |
 

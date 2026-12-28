@@ -3,14 +3,16 @@
   "private": true,
   "description": "OpenAPI specification and Arazzo workflows for the Plex Media Server API",
   "scripts": {
-    "format": "prettier --check plex-api-spec.yaml \"workflows/*.yaml\" \"sdk/*.yaml\" \"plugins/*.js\" \"test/*.mjs\"",
-    "format:write": "prettier --write plex-api-spec.yaml \"workflows/*.yaml\" \"sdk/*.yaml\" \"plugins/*.js\" \"test/*.mjs\"",
+    "format": "prettier --check plex-api-spec.yaml \"workflows/*.yaml\" \"sdk/*.yaml\" \"plugins/*.js\" \"test/*.mjs\" \"sdk/*.mjs\"",
+    "format:write": "prettier --write plex-api-spec.yaml \"workflows/*.yaml\" \"sdk/*.yaml\" \"plugins/*.js\" \"test/*.mjs\" \"sdk/*.mjs\"",
     "lint": "redocly lint plex-api-spec.yaml workflows/*.yaml",
     "lint:speakeasy": "speakeasy lint openapi -s plex-api-spec.yaml",
     "validate": "npm run format && npm run lint",
     "test": "test/run.sh",
     "test:server": "test/server.sh up",
-    "sdk": "sdk/build.sh"
+    "sdk": "sdk/build.sh",
+    "sdk:update": "node sdk/update.mjs",
+    "test:sdk": "node --test \"sdk/*.test.mjs\""
   },
   "devDependencies": {
     "@redocly/cli": "2.43.2",
