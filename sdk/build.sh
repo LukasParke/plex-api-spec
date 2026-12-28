@@ -46,15 +46,19 @@ install_cmake() {
   PATH="/root/$CMAKE-$arch/bin:$PATH"
 }
 
+# PHP stops a program at 128 MB by default, but the Composer image has no limit.
+# The errors example calls a server that isn't there, and must say so.
+php='PLEX_TOKEN=none API_SERVER=http://127.0.0.1:9 php -d memory_limit=128M'
+
 recipe() {
   case "$1" in
   typescript) image=$NODE run='npm ci --no-audit --no-fund && npm run build && node dist/examples/validated.js' ;;
-  python) image=$PYTHON run='pip install --quiet --root-user-action=ignore . mypy==2.5.0 && python examples/validated.py && mypy --strict examples/quickstart.py' ;;
+  python) image=$PYTHON run='pip install --quiet --root-user-action=ignore . mypy==2.5.0 && python examples/validated.py && mypy --strict examples/quickstart.py examples/errors.py' ;;
   go) image=$GO run='go build ./... && go vet . && go run ./examples/validated' ;;
   java | kotlin) image=$MAVEN run='mvn -q -B --no-transfer-progress package' ;;
-  csharp) image=$DOTNET run='dotnet run --project examples/Examples.csproj -v q' ;;
-  ruby) image=$RUBY run='gem build -q *.gemspec && ruby -Ilib examples/contract_examples.rb && ruby -wc examples/quickstart.rb' ;;
-  php) image=$COMPOSER run='composer install -q --no-interaction && php examples/codecs.php && php -l examples/quickstart.php' ;;
+  csharp) image=$DOTNET run='dotnet run --project examples/Examples.csproj -v q && dotnet build examples/quickstart -v q && dotnet build examples/errors -v q' ;;
+  ruby) image=$RUBY run='gem build -q *.gemspec && ruby -Ilib examples/contract_examples.rb && ruby -wc examples/quickstart.rb && ruby -wc examples/errors.rb' ;;
+  php) image=$COMPOSER run="composer install -q --no-interaction && $php examples/codecs.php && php -l examples/quickstart.php && $php examples/errors.php" ;;
   rust) image=$RUST run='cargo build -q --all-features --examples && cargo run -q --all-features --example validated' ;;
   dart) image=$DART run='dart pub get && dart analyze lib example && dart run example/source_examples.dart' ;;
   cpp) image=$GCC run="CMAKE=$CMAKE; $(declare -f install_cmake); install_cmake"'; cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j "$JOBS" && ctest --test-dir build --output-on-failure' ;;
