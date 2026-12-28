@@ -1,8 +1,8 @@
 # The SDKs generated from this spec. Generate and build them with `npm run sdk`.
 #
 # `spec` is the file sdk/build.sh writes: plex-api-spec.yaml with
-# overlays/suspect.overlay.yaml applied. A package version changes when that SDK
-# is released, not when the spec changes.
+# overlays/suspect.overlay.yaml applied. sdk/update.mjs chooses the version of a
+# release; the one here is the lowest it may be.
 spec: ../out/plex-api-spec.yaml
 owner: plex-api-spec
 # Binary bodies are written the OpenAPI 3.0 way (`format: binary`) for Speakeasy.

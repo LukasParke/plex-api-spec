@@ -1,0 +1,140 @@
+name: Update SDK
+
+# Called by the repository of each SDK. Generates the SDK from this spec, builds
+# it, runs its examples, and opens a pull request there with the next version
+# and its changelog. Merging that pull request publishes the package.
+#
+#   on:
+#     schedule: [{ cron: "17 4 * * *" }]
+#     workflow_dispatch:
+#   permissions: {}
+#   jobs:
+#     update:
+#       permissions: { contents: write, pull-requests: write }
+#       uses: LukasParke/plex-api-spec/.github/workflows/update-sdk.yml@main
+#       with: { language: python }
+#
+# It needs no secret. The repository must allow GitHub Actions to create pull
+# requests (Settings, Actions, General).
+
+on:
+  workflow_call:
+    inputs:
+      language:
+        description: The SDK, named as in sdk/targets.yaml without "-http"
+        type: string
+        required: true
+      spec:
+        description: Branch or commit of plex-api-spec to generate from
+        type: string
+        default: main
+
+permissions: {}
+
+concurrency:
+  group: update-sdk-${{ github.repository }}
+  cancel-in-progress: true
+
+jobs:
+  # Runs the code of packages that the SDK depends on, so it can't write anywhere.
+  generate:
+    name: Generate and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.update.outputs.version }}
+    env:
+      LANGUAGE: ${{ inputs.language }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Not the branch that someone started the workflow from: the pull
+          # request must only contain the update.
+          ref: ${{ github.event.repository.default_branch }}
+          path: sdk
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: LukasParke/plex-api-spec
+          ref: ${{ inputs.spec }}
+          path: spec
+          # The spec of the last release is somewhere in the history.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+      - uses: ./spec/.github/actions/setup-suspect
+      - name: Generate the next version
+        id: update
+        working-directory: spec
+        shell: bash # with pipefail
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run --silent sdk:update -- "$LANGUAGE" ../sdk | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -f out/update/version ]; then
+            echo "version=$(cat out/update/version)" >> "$GITHUB_OUTPUT"
+            # Before the build, which leaves files of its own.
+            tar -czf update.tar.gz --exclude=./.git --exclude=./.github -C ../sdk .
+          fi
+      - name: Build it and run its examples
+        if: steps.update.outputs.version
+        working-directory: spec
+        run: sdk/build.sh --build-only "$LANGUAGE"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: steps.update.outputs.version
+        with:
+          name: update
+          path: |
+            spec/update.tar.gz
+            spec/out/update/body.md
+          retention-days: 7
+
+  propose:
+    name: Open the pull request
+    needs: generate
+    if: needs.generate.outputs.version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Not the branch that someone started the workflow from: the pull
+          # request must only contain the update.
+          ref: ${{ github.event.repository.default_branch }}
+          path: sdk
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: update
+          path: update
+      - name: Push the branch and open or refresh the pull request
+        working-directory: sdk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.generate.outputs.version }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          branch=sdk-update
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github -exec rm -rf {} +
+          tar -xzf ../update/update.tar.gz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --quiet --create "$branch"
+          git add --all --force
+          git commit --quiet --message "Release $VERSION"
+          gh auth setup-git
+          git push --quiet --force origin "$branch"
+          body=../update/out/update/body.md
+          number=$(gh pr list --head "$branch" --base "$BASE" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "Release $VERSION" --body-file "$body"
+          elif ! gh pr create --head "$branch" --base "$BASE" --title "Release $VERSION" --body-file "$body"; then
+            echo "::error::If GitHub Actions may not create pull requests, allow it in Settings, Actions, General. The branch $branch is ready."
+            exit 1
+          fi
