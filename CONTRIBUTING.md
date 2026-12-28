@@ -59,6 +59,12 @@ npm run sdk -- --build-only python   # build again without generating
 
 If a build fails, the end of its log is printed. The whole log is in `out/logs`.
 
+`sdk/targets.yaml` sets what isn't in the spec:
+
+- `package_name` and `package_version` of each SDK. Raise a version when you release that SDK, not when the spec changes.
+- `credential_env`: the environment variable a client reads when no token is passed (`PLEX_TOKEN`).
+- `publication`: the description, licence and repository that npm, PyPI and the other registries show.
+
 An SDK should show what the API really does, so fix a wrong type in `plex-api-spec.yaml`. The overlay is only for what OpenAPI 3.1 or Speakeasy can't express.
 
 ## What CI runs

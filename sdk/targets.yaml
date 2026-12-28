@@ -7,6 +7,26 @@ spec: ../out/plex-api-spec.yaml
 owner: plex-api-spec
 # Binary bodies are written the OpenAPI 3.0 way (`format: binary`) for Speakeasy.
 compatibility_profiles: [legacy-binary-string-v1]
+# Without an explicit token, a client reads this environment variable.
+credential_env:
+  version: v1
+  schemes: {token: PLEX_TOKEN}
+# What the package registries show.
+publication:
+  description: Client for the Plex Media Server API
+  license: MIT
+  authors: [Luke Parke]
+  keywords: [plex, media-server, api]
+  # An SDK without a public repository of its own links to this spec.
+  repository: https://github.com/LukasParke/plex-api-spec
+  repositories:
+    typescript-http: https://github.com/LukasParke/plexjs
+    python-http: https://github.com/LukasParke/plexpy
+    go-http: https://github.com/LukasParke/plexgo
+    java-http: https://github.com/LukasParke/plexjava
+    csharp-http: https://github.com/LukasParke/plexcsharp
+    ruby-http: https://github.com/LukasParke/plexruby
+    php-http: https://github.com/LukasParke/plexphp
 targets:
   - backend: typescript-http
     package_name: "@parke.dev/plexjs"

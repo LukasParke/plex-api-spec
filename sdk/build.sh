@@ -49,14 +49,14 @@ install_cmake() {
 recipe() {
   case "$1" in
   typescript) image=$NODE run='npm ci --no-audit --no-fund && npm run build && node dist/examples/validated.js' ;;
-  python) image=$PYTHON run='pip install --quiet --root-user-action=ignore . && python examples/validated.py' ;;
+  python) image=$PYTHON run='pip install --quiet --root-user-action=ignore . mypy && python examples/validated.py && mypy --strict examples/quickstart.py' ;;
   go) image=$GO run='go build ./... && go vet . && go run ./examples/validated' ;;
   java | kotlin) image=$MAVEN run='mvn -q -B --no-transfer-progress package' ;;
   csharp) image=$DOTNET run='dotnet run --project examples/Examples.csproj -v q' ;;
-  ruby) image=$RUBY run='gem build -q *.gemspec && ruby -Ilib examples/contract_examples.rb' ;;
-  php) image=$COMPOSER run='composer install -q --no-interaction && php examples/codecs.php' ;;
+  ruby) image=$RUBY run='gem build -q *.gemspec && ruby -Ilib examples/contract_examples.rb && ruby -wc examples/quickstart.rb' ;;
+  php) image=$COMPOSER run='composer install -q --no-interaction && php examples/codecs.php && php -l examples/quickstart.php' ;;
   rust) image=$RUST run='cargo build -q --all-features --examples && cargo run -q --all-features --example validated' ;;
-  dart) image=$DART run='dart pub get && dart analyze lib && dart run example/source_examples.dart' ;;
+  dart) image=$DART run='dart pub get && dart analyze lib example && dart run example/source_examples.dart' ;;
   cpp) image=$GCC run="CMAKE=$CMAKE; $(declare -f install_cmake); install_cmake"'; cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j "$JOBS" && ctest --test-dir build --output-on-failure' ;;
   swift) image=$SWIFT run='swift build --build-tests && swift test --skip-build' ;;
   *) echo "Unknown language: $1. Choose from: ${ALL[*]}" >&2; exit 2 ;;
@@ -88,6 +88,8 @@ if [ -n "$generate" ]; then
   # Start clean: builds leave files in here that aren't part of an SDK.
   rm -rf out/sdks
   "$SUSPECT" gen session --config sdk/targets.yaml --output out/sdks
+  # Registries want the licence inside each package.
+  for sdk in out/sdks/*/; do cp LICENSE "$sdk"; done
   (cd out/sdks && du -sm -- * | awk '{ printf "  %-12s %s MB\n", $2, $1 }')
 fi
 [ -n "$build" ] || exit 0

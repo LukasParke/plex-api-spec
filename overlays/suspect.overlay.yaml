@@ -38,3 +38,13 @@ actions:
   - target: $.paths[*][*].responses[*].content['application/xml'].schema
     description: Return XML responses as raw bytes
     remove: true
+
+  # The first server is the default. A plex.direct host needs the identifier of
+  # a server, so it can't be reached without input. The Speakeasy SDKs number
+  # the servers, which is why the spec keeps its order.
+  - target: $.servers
+    description: List plex.direct last
+    copy: $.servers[0]
+  - target: $.servers[0]
+    description: List plex.direct last
+    remove: true
