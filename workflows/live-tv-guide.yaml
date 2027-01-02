@@ -46,7 +46,7 @@ workflows:
         successCriteria:
           - condition: $statusCode == 200
         outputs:
-          dvrs: $response.body.MediaContainer.Dvr
+          dvrs: $response.body.MediaContainer.DVR
           dvrCount: $response.body.MediaContainer.size
 
       - stepId: searchEPG

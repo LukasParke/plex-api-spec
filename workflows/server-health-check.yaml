@@ -44,9 +44,8 @@ workflows:
             value: $inputs.plexToken
         successCriteria:
           - condition: $statusCode == 200
-          - condition: $response.body.machineIdentifier != null
+          - condition: $response.body.MediaContainer.machineIdentifier != null
         outputs:
-          serverName: $response.body.MediaContainer.friendlyName
           serverVersion: $response.body.MediaContainer.version
           machineIdentifier: $response.body.MediaContainer.machineIdentifier
 
@@ -73,12 +72,13 @@ workflows:
           - condition: $statusCode == 200
           - condition: $response.body.MediaContainer.machineIdentifier == $steps.checkIdentity.outputs.machineIdentifier
         outputs:
+          serverName: $response.body.MediaContainer.friendlyName
           platform: $response.body.MediaContainer.platform
           platformVersion: $response.body.MediaContainer.platformVersion
 
     outputs:
       healthy: "true"
-      serverName: $steps.checkIdentity.outputs.serverName
+      serverName: $steps.checkServerInfo.outputs.serverName
       serverVersion: $steps.checkIdentity.outputs.serverVersion
       machineIdentifier: $steps.checkIdentity.outputs.machineIdentifier
       platform: $steps.checkServerInfo.outputs.platform

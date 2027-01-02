@@ -46,7 +46,7 @@ workflows:
         successCriteria:
           - condition: $statusCode == 200
         outputs:
-          playlists: $response.body.MediaContainer.Playlist
+          playlists: $response.body.MediaContainer.Metadata
           playlistCount: $response.body.MediaContainer.size
 
       - stepId: createPlaylist
@@ -72,7 +72,7 @@ workflows:
             criteria:
               - condition: $inputs.newPlaylistTitle == null
         outputs:
-          newPlaylistKey: $response.body.MediaContainer.Playlist[0].ratingKey
+          newPlaylistKey: $response.body.MediaContainer.Metadata[0].ratingKey
 
       - stepId: getWatchlist
         description: Retrieve the user's watchlist
